@@ -13,16 +13,13 @@ import {
   saveNotes,
   transcriptText,
 } from "./meetings";
-import { buildNotesMessages, nothingToSummarize } from "./notesPrompt";
+import {
+  buildNotesMessages,
+  NOTES_MODEL,
+  nothingToSummarize,
+} from "./notesPrompt";
 import { resolveTemplate } from "./templates";
 import type { Viewer } from "./viewer";
-
-/** The notes model: the one entry of the manifest's `ai.models`. */
-function notesModel(): string {
-  const model = env.EVERYAPP_MANIFEST.ai?.models?.[0];
-  if (!model) throw new Error("everyapp.config.ts lists no ai.models");
-  return model;
-}
 
 /**
  * Write the notes from the person's jottings (the outline) and the
@@ -49,7 +46,7 @@ export async function generateNotes(
       await saveNotes(
         meetingId,
         "_No speech was transcribed._",
-        notesModel(),
+        NOTES_MODEL,
         template.id,
       );
       return;
@@ -59,7 +56,7 @@ export async function generateNotes(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        model: notesModel(),
+        model: NOTES_MODEL,
         messages: buildNotesMessages({
           title,
           instructions: template.instructions,
@@ -77,7 +74,7 @@ export async function generateNotes(
     };
     const markdown = body.choices?.[0]?.message?.content?.trim();
     if (!markdown) throw new Error("OpenAI answered no content");
-    await saveNotes(meetingId, markdown, notesModel(), template.id);
+    await saveNotes(meetingId, markdown, NOTES_MODEL, template.id);
   } catch (error) {
     console.error("[notes] failed", meetingId, error);
     await markFailed(meetingId);

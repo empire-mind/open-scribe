@@ -1,7 +1,8 @@
 import { defineEveryApp } from "@every-app/sdk";
 
-// defineEveryApp types the manifest; the Worker reads it back as
-// env.EVERYAPP_MANIFEST.
+// defineEveryApp types the manifest. The Gateway's registry holds it; the
+// Worker never reads it, so a fact the code needs at run time (the notes
+// model) is written in the code too.
 export default defineEveryApp({
   // The app was "talk" until 2026-11. previousIds makes the deploy rename the
   // registered app in place: same Worker (every-<org>-talk), same D1 and R2,
@@ -56,7 +57,8 @@ export default defineEveryApp({
   ],
   ai: {
     // The one chat model the notes are written with (the Gateway's OpenAI
-    // seed); src/server/notes.ts reads it back from env.EVERYAPP_MANIFEST.
+    // seed); NOTES_MODEL in src/server/notesPrompt.ts must equal it (a test
+    // holds them equal).
     // First the notes model, then the model of the chunked-transcription
     // fallback (/v1/audio/transcriptions, an inference route).
     models: ["gpt-6-luna", "gpt-4o-mini-transcribe"],

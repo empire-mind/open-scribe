@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import manifest from "../../everyapp.config";
 import {
   buildNotesMessages,
   MAX_JOTTINGS_CHARS,
+  NOTES_MODEL,
   nothingToSummarize,
 } from "./notesPrompt";
 import { speakersOf } from "./speakers";
@@ -152,5 +154,11 @@ describe("speaker names", () => {
     const { user } = prompt([...many, guest("Guest 0"), guest("  ", null)]);
     expect(user).toContain("- Guest 19\n- and 5 more\n</attendees>");
     expect(user).not.toContain("Guest 20");
+  });
+});
+
+describe("NOTES_MODEL", () => {
+  it("is the first of ai.models in everyapp.config.ts", () => {
+    expect(manifest.ai?.models?.[0]).toBe(NOTES_MODEL);
   });
 });

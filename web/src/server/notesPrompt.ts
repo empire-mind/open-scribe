@@ -10,6 +10,14 @@
 import type { Attendee } from "@/api/contract";
 import { type Speakers, speakersOf } from "./speakers";
 
+/**
+ * The chat model the notes are written with. The Worker can't read
+ * everyapp.config.ts, so this is written twice: it must be the first of
+ * `ai.models` there (the Gateway refuses a model the manifest doesn't list).
+ * notesPrompt.test.ts holds the two equal.
+ */
+export const NOTES_MODEL = "gpt-6-luna";
+
 /** How much of each input goes to the model, in characters. */
 const MAX_TRANSCRIPT_CHARS = 400_000;
 export const MAX_JOTTINGS_CHARS = 50_000;

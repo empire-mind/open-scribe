@@ -20,7 +20,7 @@ vi.mock("@/db", () => ({
   },
 }));
 vi.mock("cloudflare:workers", () => ({
-  env: { EVERYAPP_MANIFEST: { ai: { models: ["test-model"] } } },
+  env: {},
   waitUntil: (promise: Promise<unknown>) => h.pending.push(promise),
 }));
 const users: Record<string, { id: string; orgId: string; email: string }> = {
@@ -722,7 +722,7 @@ describe("notes editing", () => {
     });
     expect(edited.body.notes).toMatchObject({
       markdown: "## Mine\nBetter.",
-      model: "test-model",
+      model: "gpt-6-luna",
       editedAt: expect.any(String),
     });
 
