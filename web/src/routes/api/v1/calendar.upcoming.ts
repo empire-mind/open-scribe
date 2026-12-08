@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api, json, requireApiUser } from "@/server/api";
 import {
   CalendarError,
+  calendarProblem,
   calendarStatus,
   macCalendarReturn,
   upcomingEvents,
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/api/v1/calendar/upcoming")({
   server: {
     handlers: {
       GET: api(async ({ request }) => {
-        await requireApiUser(request);
+        const user = await requireApiUser(request);
         const url = new URL(request.url);
         const hours = Math.min(
           Math.max(Number(url.searchParams.get("hours") ?? 24) || 24, 1),
@@ -20,9 +21,11 @@ export const Route = createFileRoute("/api/v1/calendar/upcoming")({
         const status = await calendarStatus(
           request,
           macCalendarReturn(request),
+          user,
         );
         if (!status.available || !status.connected) {
-          // 409: not connected. `connectUrl` is where to send the person.
+          // 409: not connected. `connectUrl` is where to send the person;
+          // with nothing to connect, `calendar.reason` says why.
           return json(
             {
               events: [],
@@ -44,6 +47,8 @@ export const Route = createFileRoute("/api/v1/calendar/upcoming")({
             return json(
               {
                 error: error.code,
+                // Why, and what changes it (reconnect, an admin, try again).
+                problem: calendarProblem(error, macCalendarReturn(request)),
                 events: [],
                 connected: true,
                 calendar: status,

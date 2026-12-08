@@ -10,6 +10,7 @@ export const Route = createFileRoute("/api/v1/me")({
         const calendar = await calendarStatus(
           request,
           macCalendarReturn(request),
+          user,
         );
         return json({
           user: {

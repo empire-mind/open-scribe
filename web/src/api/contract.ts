@@ -458,15 +458,65 @@ export interface SettingsResponse {
 // ---------------------------------------------------------------------------
 // Account and calendar
 
-export type CalendarStatus =
-  | { available: false }
-  | {
-      available: true;
-      connected: false;
-      reconnect: boolean;
-      connectUrl: string;
-    }
-  | { available: true; connected: true };
+/**
+ * Why there is no Google Calendar to connect: Scribe isn't behind a Gateway
+ * (local dev), the Scribe registered on the Gateway doesn't list Google, or
+ * the Gateway holds no Google client. Absent from a backend older than
+ * 2026-12.
+ */
+export type CalendarUnavailableReason =
+  | "no_gateway"
+  | "not_listed"
+  | "not_configured";
+
+/**
+ * Who reads the status, so a client can say who fixes it: `admin` (an owner
+ * or admin of the workspace), and for them `providersUrl`, the Gateway page
+ * a Google client is added on. Absent from a backend older than 2026-12.
+ */
+interface CalendarViewer {
+  admin?: boolean;
+  providersUrl?: string | null;
+}
+
+export type CalendarStatus = CalendarViewer &
+  (
+    | {
+        available: false;
+        reason?: CalendarUnavailableReason;
+        /** The Gateway's own sentence on what to set and how; null when it has none. */
+        setup?: string | null;
+      }
+    | {
+        available: true;
+        connected: false;
+        reconnect: boolean;
+        connectUrl: string;
+      }
+    | { available: true; connected: true }
+  );
+
+/**
+ * Why the events couldn't be read although the person is connected, and
+ * what would change that: `reconnect` and `scope` a trip through
+ * `connectUrl`; `not_configured`, `not_listed` and `api_disabled` an admin;
+ * `unreachable` trying again.
+ */
+export type CalendarProblemReason =
+  | "reconnect"
+  | "scope"
+  | "not_configured"
+  | "not_listed"
+  | "api_disabled"
+  | "unreachable";
+
+export interface CalendarProblem {
+  reason: CalendarProblemReason;
+  /** The Gateway's or Google's own sentence, for whoever fixes it. */
+  detail: string | null;
+  /** Where to connect again, for `reconnect` and `scope`. */
+  connectUrl: string | null;
+}
 
 /** GET /me */
 export interface MeResponse {
@@ -487,8 +537,9 @@ export interface CalendarEvent {
 
 /**
  * GET /calendar/upcoming?hours=24 (1–168). 409 with `connected: false` and
- * `connectUrl` when Google isn't connected; 502 with `error` when Google
- * fails.
+ * `connectUrl` when Google isn't connected (`calendar` says why when there
+ * is nothing to connect); 502 with `error` and `problem` when the events
+ * can't be read.
  */
 export interface UpcomingResponse {
   events: CalendarEvent[];
@@ -496,6 +547,7 @@ export interface UpcomingResponse {
   connectUrl?: string | null;
   calendar: CalendarStatus;
   error?: string;
+  problem?: CalendarProblem;
 }
 
 // ---------------------------------------------------------------------------
