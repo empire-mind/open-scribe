@@ -5,6 +5,7 @@ import { ToolError, defineTools } from "@every-app/sdk/server";
 import { z } from "zod";
 import * as folders from "@/server/folders";
 import * as meetings from "@/server/meetings";
+import { getPrep, prepForMeeting } from "@/server/prep/preps";
 
 export const tools = defineTools(
   {
@@ -30,6 +31,37 @@ export const tools = defineTools(
       handler: async (input, { user }) =>
         (await meetings.getMeeting(user, input.id)) ??
         raise("No meeting with that id"),
+    },
+    get_meeting_prep: {
+      description:
+        "The user's prep for a meeting: who the outside guests are (web research with sources) and what their mail with them says (what was last said, what is open, what was promised). Pass meetingId (from list_meetings) for a recorded meeting, or eventId for a Google Calendar event. Private to the user. Null when there is none; it is written before meetings with outside guests, or when the user opens it in Scribe.",
+      risk: "read",
+      input: z
+        .object({
+          meetingId: z.string().uuid().optional(),
+          eventId: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]{1,255}$/)
+            .optional(),
+        })
+        .strict()
+        .refine(
+          (input) => Boolean(input.meetingId) !== Boolean(input.eventId),
+          {
+            message: "Pass meetingId or eventId, one of the two.",
+          },
+        ),
+      handler: async (input, { user, request }) => {
+        // A tool call reaches the Worker from the Gateway: its URL isn't the
+        // page's, so the page's link is left out.
+        const origin = new URL(request.url).origin;
+        const prep = input.meetingId
+          ? await prepForMeeting(user, input.meetingId, origin)
+          : await getPrep(user, input.eventId!, origin);
+        if (!prep) return { prep: null };
+        const { url: _url, ...rest } = prep;
+        return { prep: rest };
+      },
     },
     set_meeting_visibility: {
       description:

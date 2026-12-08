@@ -4,6 +4,8 @@ Open-source AI meeting notes for [Every App](https://everyapp.com). In the produ
 
 Every App for Mac reminds you when a meeting starts, records it (system audio plus the microphone) and transcribes it live with OpenAI. This app, which runs on your own Every App Gateway, turns the transcript into notes with a template you pick, and keeps them in private and team folders. Notes are private by default, can be shared with the workspace, or published with a revocable link. Audio is never stored.
 
+Before a meeting with people from outside, Scribe prepares you: who they are, looked up on the web with sources linked, and what your mail with them says (what was last said, what is open, what was promised). The prep is yours alone.
+
 It is an early alpha.
 
 ## Install
@@ -19,7 +21,8 @@ everyapp configure scribe # asks for what Scribe needs
 
 - `OPENAI_API_KEY`: transcribes the meeting and writes the notes.
 - `AI_PROXY_EXTRA_ROUTES=/v1/realtime/client_secrets`: lets the Mac app transcribe live. Without it, the Mac app sends 30-second chunks instead.
-- Google Calendar is optional (the Gateway's `google-workspace` client, `calendar.readonly`): it is what the meeting reminders read.
+- Google is optional (the Gateway's `google-workspace` client, `calendar.readonly` and `gmail.readonly`, with the Gmail API on in its Google Cloud project): the meeting reminders read the calendar, and the meeting prep reads the mail with a meeting's guests.
+- Context.dev is optional (`everyapp provider add context`): the meeting prep looks the outside guests up on the web with it. Without it, a prep comes from the mail alone.
 
 Meetings are recorded by Every App for Mac, whose source is in [every-app/every-app](https://github.com/every-app/every-app/tree/main/apps/desktop) (`apps/desktop`). It signs in to your Gateway and calls this app's `/api/v1`.
 

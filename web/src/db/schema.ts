@@ -182,3 +182,72 @@ export const userSettings = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.orgId, table.userId] })],
 );
+
+/**
+ * A meeting prep: before a calendar meeting, who the guests are (researched
+ * with Context.dev) and what the person's mail says about them, written by
+ * the AI. One per person per calendar event; the person's alone (it quotes
+ * their mail), never shown to anyone else, even when the meeting's notes are
+ * shared. `guestKey` is the guest list it was prepared for: a changed list
+ * prepares it again. `content` stays while a new one is prepared.
+ */
+export const meetingPreps = sqliteTable(
+  "meeting_preps",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id").notNull(),
+    ownerUserId: text("owner_user_id").notNull(),
+    // Whose mail and whose domain: their teammates aren't looked up.
+    ownerEmail: text("owner_email").notNull(),
+    calendarEventId: text("calendar_event_id").notNull(),
+    title: text("title").notNull(),
+    startsAt: text("starts_at").notNull(),
+    // The event's guests as Google listed them when it was asked for.
+    attendees: text("attendees", { mode: "json" })
+      .$type<Attendee[]>()
+      .notNull(),
+    guestKey: text("guest_key").notNull(),
+    status: text("status", {
+      enum: ["preparing", "ready", "failed", "unavailable"],
+    }).notNull(),
+    // MeetingPrepContent (src/api/contract.ts), as JSON text.
+    content: text("content"),
+    // PrepSources: what was used and why something wasn't.
+    sources: text("sources"),
+    // PrepCost: Context.dev credits and model tokens of the last run.
+    cost: text("cost"),
+    error: text("error"),
+    // When the current run started: a run older than PREP_STALE_MS is dead.
+    startedAt: text("started_at"),
+    preparedAt: text("prepared_at"),
+    createdAt: text("created_at").notNull().default(now()),
+    updatedAt: text("updated_at").notNull().default(now()),
+  },
+  (table) => [
+    uniqueIndex("meeting_preps_owner_event").on(
+      table.orgId,
+      table.ownerUserId,
+      table.calendarEventId,
+    ),
+  ],
+);
+
+/**
+ * What Context.dev answered about a guest or a company, kept for a while so
+ * a weekly meeting doesn't pay for the same lookup each week. Per person
+ * (who someone meets is their business), public facts only: never mail.
+ */
+export const prepResearch = sqliteTable(
+  "prep_research",
+  {
+    orgId: text("org_id").notNull(),
+    ownerUserId: text("owner_user_id").notNull(),
+    // "person:<email>" or "company:<domain>".
+    key: text("key").notNull(),
+    data: text("data").notNull(),
+    fetchedAt: text("fetched_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.ownerUserId, table.key] }),
+  ],
+);

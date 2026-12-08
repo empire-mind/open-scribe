@@ -95,6 +95,7 @@ export async function calendarStatus(
     connected: false,
     reconnect: Boolean(connection),
     connectUrl: connectUrl({ env, provider: PROVIDER, returnTo }),
+    missingScopes: [...(connection?.missingScopes ?? [])],
   };
 }
 
@@ -162,19 +163,64 @@ export async function upcomingEvents(
   const body = (await response.json()) as { items?: GoogleEvent[] };
   return (body.items ?? [])
     .filter((event) => event.status !== "cancelled" && event.start?.dateTime)
-    .map((event) => ({
-      id: event.id,
-      title: event.summary ?? "(no title)",
-      start: event.start!.dateTime!,
-      end: event.end?.dateTime ?? event.start!.dateTime!,
-      attendees: (event.attendees ?? []).map((a) => ({
-        email: a.email ?? null,
-        name: a.displayName ?? null,
-        self: a.self === true,
-      })),
-      conferenceUrl: conferenceUrlOf(event),
-      location: event.location ?? null,
-    }));
+    .map(toEvent);
+}
+
+/**
+ * One event of the person's primary calendar, by its id; null when it isn't
+ * there (deleted, cancelled, or an all-day event). Throws a `CalendarError`
+ * as `upcomingEvents` does.
+ */
+export async function calendarEvent(
+  request: Request,
+  eventId: string,
+): Promise<CalendarEvent | null> {
+  const fetchGoogle = integrationFetch({
+    env,
+    provider: PROVIDER,
+    for: request,
+  });
+  const response = await fetchGoogle(
+    `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`,
+  );
+  const refused = await gatewayRefusal(response);
+  if (refused) {
+    throw new CalendarError(
+      refused.code,
+      refused.status,
+      refusalReason(refused.code),
+      refused.setup ?? refused.message ?? null,
+    );
+  }
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) {
+    const said = googleError(await response.json().catch(() => null));
+    throw new CalendarError(
+      "google_error",
+      response.status,
+      googleReason(response.status, said.reasons),
+      said.message,
+    );
+  }
+  const event = (await response.json()) as GoogleEvent;
+  if (event.status === "cancelled" || !event.start?.dateTime) return null;
+  return toEvent(event);
+}
+
+function toEvent(event: GoogleEvent): CalendarEvent {
+  return {
+    id: event.id,
+    title: event.summary ?? "(no title)",
+    start: event.start!.dateTime!,
+    end: event.end?.dateTime ?? event.start!.dateTime!,
+    attendees: (event.attendees ?? []).map((a) => ({
+      email: a.email ?? null,
+      name: a.displayName ?? null,
+      self: a.self === true,
+    })),
+    conferenceUrl: conferenceUrlOf(event),
+    location: event.location ?? null,
+  };
 }
 
 /** What a Gateway refusal on the events call means for the person. */

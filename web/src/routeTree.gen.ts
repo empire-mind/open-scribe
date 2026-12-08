@@ -19,6 +19,7 @@ import { Route as MacCalendarConnectedRouteImport } from './routes/mac.calendar-
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as AppFoldersIdRouteImport } from './routes/_app/folders/$id'
 import { Route as AppMeetingsIdRouteImport } from './routes/_app/meetings/$id'
+import { Route as AppPrepEventIdRouteImport } from './routes/_app/prep/$eventId'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiV1SearchRouteImport } from './routes/api/v1/search'
 import { Route as ApiV1SettingsRouteImport } from './routes/api/v1/settings'
@@ -32,11 +33,13 @@ import { Route as ApiV1MeetingsIdAudioChunkRouteImport } from './routes/api/v1/m
 import { Route as ApiV1MeetingsIdFinishRouteImport } from './routes/api/v1/meetings.$id.finish'
 import { Route as ApiV1MeetingsIdJottingsRouteImport } from './routes/api/v1/meetings.$id.jottings'
 import { Route as ApiV1MeetingsIdNotesRouteImport } from './routes/api/v1/meetings.$id.notes'
+import { Route as ApiV1MeetingsIdPrepRouteImport } from './routes/api/v1/meetings.$id.prep'
 import { Route as ApiV1MeetingsIdSegmentsRouteImport } from './routes/api/v1/meetings.$id.segments'
 import { Route as ApiV1MeetingsIdTranscriptionTokenRouteImport } from './routes/api/v1/meetings.$id.transcription-token'
 import { Route as ApiV1TemplatesIdIndexRouteImport } from './routes/api/v1/templates.$id.index'
 import { Route as ApiV1TemplatesIdDuplicateRouteImport } from './routes/api/v1/templates.$id.duplicate'
 import { Route as ApiV1UpdatesMacFileRouteImport } from './routes/api/v1/updates.mac.$file'
+import { Route as ApiV1CalendarEventsEventIdPrepRouteImport } from './routes/api/v1/calendar.events.$eventId.prep'
 import { Route as ApiV1FoldersIdMeetingsMeetingIdRouteImport } from './routes/api/v1/folders.$id.meetings.$meetingId'
 import { Route as ApiV1MeetingsIdShareIndexRouteImport } from './routes/api/v1/meetings.$id.share.index'
 import { Route as ApiV1MeetingsIdShareLinkIdRouteImport } from './routes/api/v1/meetings.$id.share.$linkId'
@@ -88,6 +91,11 @@ const AppFoldersIdRoute = AppFoldersIdRouteImport.update({
 const AppMeetingsIdRoute = AppMeetingsIdRouteImport.update({
   id: '/meetings/$id',
   path: '/meetings/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPrepEventIdRoute = AppPrepEventIdRouteImport.update({
+  id: '/prep/$eventId',
+  path: '/prep/$eventId',
   getParentRoute: () => AppRoute,
 } as any)
 const ApiV1MeRoute = ApiV1MeRouteImport.update({
@@ -156,6 +164,11 @@ const ApiV1MeetingsIdNotesRoute = ApiV1MeetingsIdNotesRouteImport.update({
   path: '/api/v1/meetings/$id/notes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1MeetingsIdPrepRoute = ApiV1MeetingsIdPrepRouteImport.update({
+  id: '/api/v1/meetings/$id/prep',
+  path: '/api/v1/meetings/$id/prep',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1MeetingsIdSegmentsRoute = ApiV1MeetingsIdSegmentsRouteImport.update({
   id: '/api/v1/meetings/$id/segments',
   path: '/api/v1/meetings/$id/segments',
@@ -183,6 +196,12 @@ const ApiV1UpdatesMacFileRoute = ApiV1UpdatesMacFileRouteImport.update({
   path: '/api/v1/updates/mac/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1CalendarEventsEventIdPrepRoute =
+  ApiV1CalendarEventsEventIdPrepRouteImport.update({
+    id: '/api/v1/calendar/events/$eventId/prep',
+    path: '/api/v1/calendar/events/$eventId/prep',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1FoldersIdMeetingsMeetingIdRoute =
   ApiV1FoldersIdMeetingsMeetingIdRouteImport.update({
     id: '/api/v1/folders/$id/meetings/$meetingId',
@@ -212,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/s/$token': typeof STokenRoute
   '/folders/$id': typeof AppFoldersIdRoute
   '/meetings/$id': typeof AppMeetingsIdRoute
+  '/prep/$eventId': typeof AppPrepEventIdRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/search': typeof ApiV1SearchRoute
   '/api/v1/settings': typeof ApiV1SettingsRoute
@@ -223,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/meetings/$id/finish': typeof ApiV1MeetingsIdFinishRoute
   '/api/v1/meetings/$id/jottings': typeof ApiV1MeetingsIdJottingsRoute
   '/api/v1/meetings/$id/notes': typeof ApiV1MeetingsIdNotesRoute
+  '/api/v1/meetings/$id/prep': typeof ApiV1MeetingsIdPrepRoute
   '/api/v1/meetings/$id/segments': typeof ApiV1MeetingsIdSegmentsRoute
   '/api/v1/meetings/$id/transcription-token': typeof ApiV1MeetingsIdTranscriptionTokenRoute
   '/api/v1/templates/$id/duplicate': typeof ApiV1TemplatesIdDuplicateRoute
@@ -230,6 +251,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/folders/$id/': typeof ApiV1FoldersIdIndexRoute
   '/api/v1/meetings/$id/': typeof ApiV1MeetingsIdIndexRoute
   '/api/v1/templates/$id/': typeof ApiV1TemplatesIdIndexRoute
+  '/api/v1/calendar/events/$eventId/prep': typeof ApiV1CalendarEventsEventIdPrepRoute
   '/api/v1/folders/$id/meetings/$meetingId': typeof ApiV1FoldersIdMeetingsMeetingIdRoute
   '/api/v1/meetings/$id/share/$linkId': typeof ApiV1MeetingsIdShareLinkIdRoute
   '/api/v1/meetings/$id/share/': typeof ApiV1MeetingsIdShareIndexRoute
@@ -244,6 +266,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/folders/$id': typeof AppFoldersIdRoute
   '/meetings/$id': typeof AppMeetingsIdRoute
+  '/prep/$eventId': typeof AppPrepEventIdRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/search': typeof ApiV1SearchRoute
   '/api/v1/settings': typeof ApiV1SettingsRoute
@@ -255,6 +278,7 @@ export interface FileRoutesByTo {
   '/api/v1/meetings/$id/finish': typeof ApiV1MeetingsIdFinishRoute
   '/api/v1/meetings/$id/jottings': typeof ApiV1MeetingsIdJottingsRoute
   '/api/v1/meetings/$id/notes': typeof ApiV1MeetingsIdNotesRoute
+  '/api/v1/meetings/$id/prep': typeof ApiV1MeetingsIdPrepRoute
   '/api/v1/meetings/$id/segments': typeof ApiV1MeetingsIdSegmentsRoute
   '/api/v1/meetings/$id/transcription-token': typeof ApiV1MeetingsIdTranscriptionTokenRoute
   '/api/v1/templates/$id/duplicate': typeof ApiV1TemplatesIdDuplicateRoute
@@ -262,6 +286,7 @@ export interface FileRoutesByTo {
   '/api/v1/folders/$id': typeof ApiV1FoldersIdIndexRoute
   '/api/v1/meetings/$id': typeof ApiV1MeetingsIdIndexRoute
   '/api/v1/templates/$id': typeof ApiV1TemplatesIdIndexRoute
+  '/api/v1/calendar/events/$eventId/prep': typeof ApiV1CalendarEventsEventIdPrepRoute
   '/api/v1/folders/$id/meetings/$meetingId': typeof ApiV1FoldersIdMeetingsMeetingIdRoute
   '/api/v1/meetings/$id/share/$linkId': typeof ApiV1MeetingsIdShareLinkIdRoute
   '/api/v1/meetings/$id/share': typeof ApiV1MeetingsIdShareIndexRoute
@@ -278,6 +303,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/folders/$id': typeof AppFoldersIdRoute
   '/_app/meetings/$id': typeof AppMeetingsIdRoute
+  '/_app/prep/$eventId': typeof AppPrepEventIdRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/search': typeof ApiV1SearchRoute
   '/api/v1/settings': typeof ApiV1SettingsRoute
@@ -289,6 +315,7 @@ export interface FileRoutesById {
   '/api/v1/meetings/$id/finish': typeof ApiV1MeetingsIdFinishRoute
   '/api/v1/meetings/$id/jottings': typeof ApiV1MeetingsIdJottingsRoute
   '/api/v1/meetings/$id/notes': typeof ApiV1MeetingsIdNotesRoute
+  '/api/v1/meetings/$id/prep': typeof ApiV1MeetingsIdPrepRoute
   '/api/v1/meetings/$id/segments': typeof ApiV1MeetingsIdSegmentsRoute
   '/api/v1/meetings/$id/transcription-token': typeof ApiV1MeetingsIdTranscriptionTokenRoute
   '/api/v1/templates/$id/duplicate': typeof ApiV1TemplatesIdDuplicateRoute
@@ -296,6 +323,7 @@ export interface FileRoutesById {
   '/api/v1/folders/$id/': typeof ApiV1FoldersIdIndexRoute
   '/api/v1/meetings/$id/': typeof ApiV1MeetingsIdIndexRoute
   '/api/v1/templates/$id/': typeof ApiV1TemplatesIdIndexRoute
+  '/api/v1/calendar/events/$eventId/prep': typeof ApiV1CalendarEventsEventIdPrepRoute
   '/api/v1/folders/$id/meetings/$meetingId': typeof ApiV1FoldersIdMeetingsMeetingIdRoute
   '/api/v1/meetings/$id/share/$linkId': typeof ApiV1MeetingsIdShareLinkIdRoute
   '/api/v1/meetings/$id/share/': typeof ApiV1MeetingsIdShareIndexRoute
@@ -312,6 +340,7 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/folders/$id'
     | '/meetings/$id'
+    | '/prep/$eventId'
     | '/api/v1/me'
     | '/api/v1/search'
     | '/api/v1/settings'
@@ -323,6 +352,7 @@ export interface FileRouteTypes {
     | '/api/v1/meetings/$id/finish'
     | '/api/v1/meetings/$id/jottings'
     | '/api/v1/meetings/$id/notes'
+    | '/api/v1/meetings/$id/prep'
     | '/api/v1/meetings/$id/segments'
     | '/api/v1/meetings/$id/transcription-token'
     | '/api/v1/templates/$id/duplicate'
@@ -330,6 +360,7 @@ export interface FileRouteTypes {
     | '/api/v1/folders/$id/'
     | '/api/v1/meetings/$id/'
     | '/api/v1/templates/$id/'
+    | '/api/v1/calendar/events/$eventId/prep'
     | '/api/v1/folders/$id/meetings/$meetingId'
     | '/api/v1/meetings/$id/share/$linkId'
     | '/api/v1/meetings/$id/share/'
@@ -344,6 +375,7 @@ export interface FileRouteTypes {
     | '/'
     | '/folders/$id'
     | '/meetings/$id'
+    | '/prep/$eventId'
     | '/api/v1/me'
     | '/api/v1/search'
     | '/api/v1/settings'
@@ -355,6 +387,7 @@ export interface FileRouteTypes {
     | '/api/v1/meetings/$id/finish'
     | '/api/v1/meetings/$id/jottings'
     | '/api/v1/meetings/$id/notes'
+    | '/api/v1/meetings/$id/prep'
     | '/api/v1/meetings/$id/segments'
     | '/api/v1/meetings/$id/transcription-token'
     | '/api/v1/templates/$id/duplicate'
@@ -362,6 +395,7 @@ export interface FileRouteTypes {
     | '/api/v1/folders/$id'
     | '/api/v1/meetings/$id'
     | '/api/v1/templates/$id'
+    | '/api/v1/calendar/events/$eventId/prep'
     | '/api/v1/folders/$id/meetings/$meetingId'
     | '/api/v1/meetings/$id/share/$linkId'
     | '/api/v1/meetings/$id/share'
@@ -377,6 +411,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/folders/$id'
     | '/_app/meetings/$id'
+    | '/_app/prep/$eventId'
     | '/api/v1/me'
     | '/api/v1/search'
     | '/api/v1/settings'
@@ -388,6 +423,7 @@ export interface FileRouteTypes {
     | '/api/v1/meetings/$id/finish'
     | '/api/v1/meetings/$id/jottings'
     | '/api/v1/meetings/$id/notes'
+    | '/api/v1/meetings/$id/prep'
     | '/api/v1/meetings/$id/segments'
     | '/api/v1/meetings/$id/transcription-token'
     | '/api/v1/templates/$id/duplicate'
@@ -395,6 +431,7 @@ export interface FileRouteTypes {
     | '/api/v1/folders/$id/'
     | '/api/v1/meetings/$id/'
     | '/api/v1/templates/$id/'
+    | '/api/v1/calendar/events/$eventId/prep'
     | '/api/v1/folders/$id/meetings/$meetingId'
     | '/api/v1/meetings/$id/share/$linkId'
     | '/api/v1/meetings/$id/share/'
@@ -416,6 +453,7 @@ export interface RootRouteChildren {
   ApiV1MeetingsIdFinishRoute: typeof ApiV1MeetingsIdFinishRoute
   ApiV1MeetingsIdJottingsRoute: typeof ApiV1MeetingsIdJottingsRoute
   ApiV1MeetingsIdNotesRoute: typeof ApiV1MeetingsIdNotesRoute
+  ApiV1MeetingsIdPrepRoute: typeof ApiV1MeetingsIdPrepRoute
   ApiV1MeetingsIdSegmentsRoute: typeof ApiV1MeetingsIdSegmentsRoute
   ApiV1MeetingsIdTranscriptionTokenRoute: typeof ApiV1MeetingsIdTranscriptionTokenRoute
   ApiV1TemplatesIdDuplicateRoute: typeof ApiV1TemplatesIdDuplicateRoute
@@ -423,6 +461,7 @@ export interface RootRouteChildren {
   ApiV1FoldersIdIndexRoute: typeof ApiV1FoldersIdIndexRoute
   ApiV1MeetingsIdIndexRoute: typeof ApiV1MeetingsIdIndexRoute
   ApiV1TemplatesIdIndexRoute: typeof ApiV1TemplatesIdIndexRoute
+  ApiV1CalendarEventsEventIdPrepRoute: typeof ApiV1CalendarEventsEventIdPrepRoute
   ApiV1FoldersIdMeetingsMeetingIdRoute: typeof ApiV1FoldersIdMeetingsMeetingIdRoute
   ApiV1MeetingsIdShareLinkIdRoute: typeof ApiV1MeetingsIdShareLinkIdRoute
   ApiV1MeetingsIdShareIndexRoute: typeof ApiV1MeetingsIdShareIndexRoute
@@ -498,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/meetings/$id'
       fullPath: '/meetings/$id'
       preLoaderRoute: typeof AppMeetingsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prep/$eventId': {
+      id: '/_app/prep/$eventId'
+      path: '/prep/$eventId'
+      fullPath: '/prep/$eventId'
+      preLoaderRoute: typeof AppPrepEventIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/api/v1/me': {
@@ -591,6 +637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1MeetingsIdNotesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/meetings/$id/prep': {
+      id: '/api/v1/meetings/$id/prep'
+      path: '/api/v1/meetings/$id/prep'
+      fullPath: '/api/v1/meetings/$id/prep'
+      preLoaderRoute: typeof ApiV1MeetingsIdPrepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/meetings/$id/segments': {
       id: '/api/v1/meetings/$id/segments'
       path: '/api/v1/meetings/$id/segments'
@@ -626,6 +679,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1UpdatesMacFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/calendar/events/$eventId/prep': {
+      id: '/api/v1/calendar/events/$eventId/prep'
+      path: '/api/v1/calendar/events/$eventId/prep'
+      fullPath: '/api/v1/calendar/events/$eventId/prep'
+      preLoaderRoute: typeof ApiV1CalendarEventsEventIdPrepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/folders/$id/meetings/$meetingId': {
       id: '/api/v1/folders/$id/meetings/$meetingId'
       path: '/api/v1/folders/$id/meetings/$meetingId'
@@ -657,6 +717,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppFoldersIdRoute: typeof AppFoldersIdRoute
   AppMeetingsIdRoute: typeof AppMeetingsIdRoute
+  AppPrepEventIdRoute: typeof AppPrepEventIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -666,6 +727,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppFoldersIdRoute: AppFoldersIdRoute,
   AppMeetingsIdRoute: AppMeetingsIdRoute,
+  AppPrepEventIdRoute: AppPrepEventIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -686,6 +748,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1MeetingsIdFinishRoute: ApiV1MeetingsIdFinishRoute,
   ApiV1MeetingsIdJottingsRoute: ApiV1MeetingsIdJottingsRoute,
   ApiV1MeetingsIdNotesRoute: ApiV1MeetingsIdNotesRoute,
+  ApiV1MeetingsIdPrepRoute: ApiV1MeetingsIdPrepRoute,
   ApiV1MeetingsIdSegmentsRoute: ApiV1MeetingsIdSegmentsRoute,
   ApiV1MeetingsIdTranscriptionTokenRoute:
     ApiV1MeetingsIdTranscriptionTokenRoute,
@@ -694,6 +757,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1FoldersIdIndexRoute: ApiV1FoldersIdIndexRoute,
   ApiV1MeetingsIdIndexRoute: ApiV1MeetingsIdIndexRoute,
   ApiV1TemplatesIdIndexRoute: ApiV1TemplatesIdIndexRoute,
+  ApiV1CalendarEventsEventIdPrepRoute: ApiV1CalendarEventsEventIdPrepRoute,
   ApiV1FoldersIdMeetingsMeetingIdRoute: ApiV1FoldersIdMeetingsMeetingIdRoute,
   ApiV1MeetingsIdShareLinkIdRoute: ApiV1MeetingsIdShareLinkIdRoute,
   ApiV1MeetingsIdShareIndexRoute: ApiV1MeetingsIdShareIndexRoute,

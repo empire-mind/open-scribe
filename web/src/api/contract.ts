@@ -492,6 +492,11 @@ export type CalendarStatus = CalendarViewer &
         connected: false;
         reconnect: boolean;
         connectUrl: string;
+        /**
+         * What the connection lacks that Scribe now asks for: `gmail.readonly`
+         * once Scribe reads mail for meeting preps (everyone allows it once).
+         */
+        missingScopes?: string[];
       }
     | { available: true; connected: true }
   );
@@ -540,14 +545,164 @@ export interface CalendarEvent {
  * `connectUrl` when Google isn't connected (`calendar` says why when there
  * is nothing to connect); 502 with `error` and `problem` when the events
  * can't be read.
+ *
+ * Each event carries `prep`: its meeting prep's state, or null when it has
+ * none. Reading the list also starts preps ahead for the meetings of the
+ * next 12 hours that have a guest from outside the person's domain (a few
+ * at a time), so the Mac app's poll keeps them ready.
  */
 export interface UpcomingResponse {
-  events: CalendarEvent[];
+  events: (CalendarEvent & { prep: PrepSummary | null })[];
   connected: boolean;
   connectUrl?: string | null;
   calendar: CalendarStatus;
   error?: string;
   problem?: CalendarProblem;
+}
+
+// ---------------------------------------------------------------------------
+// Meeting prep
+//
+// Before a calendar meeting: who the guests are (researched on the web with
+// Context.dev, through the Gateway) and what the person's own mail says
+// about them, written by the AI. One per person per calendar event, private
+// to that person (it quotes their mail): a teammate never sees it, even on a
+// meeting shared with the team.
+//
+// GET  /calendar/events/:eventId/prep → `PrepResponse`; prepares it first
+//      when there is none, or when the guest list changed (`status:
+//      "preparing"`; ask again every few seconds). 404 for an event that
+//      isn't on the person's calendar; 409 `no_guests` for an event with
+//      nobody else on it; 409 `not_connected` (with `connectUrl`) when
+//      Google isn't connected.
+// POST /calendar/events/:eventId/prep → `PrepResponse`: prepare it again.
+// GET  /meetings/:id/prep → `PrepResponse` with the prep of the calendar
+//      event the meeting was recorded from; the owner's alone (404 for
+//      anyone else, and when there is none).
+
+/**
+ * - `preparing`: being written (`content` is the previous one, if any).
+ * - `ready`: `content` is there.
+ * - `failed`: it couldn't be written (`error`); POST to try again.
+ * - `unavailable`: nothing to prepare with: neither web research nor mail
+ *   (`sources` says why).
+ */
+export type PrepStatus = "preparing" | "ready" | "failed" | "unavailable";
+
+/** A place a line of the prep comes from. `url` is null for a lookup with no page. */
+export interface PrepSource {
+  title: string;
+  url: string | null;
+}
+
+/** One statement and what it comes from (always at least one source). */
+export interface PrepFact {
+  text: string;
+  sources: PrepSource[];
+}
+
+export interface PrepPerson {
+  email: string;
+  name: string | null;
+  /** From the person's own domain: listed, not looked up. */
+  teammate: boolean;
+  /** "Head of Partnerships at Acme", when a lookup matched their address. */
+  headline: string | null;
+  /** Their LinkedIn (or other) profile, when the match gave one. */
+  profileUrl: string | null;
+  company: {
+    name: string;
+    domain: string;
+    /** One or two sentences: what it does. */
+    about: string | null;
+  } | null;
+  /** Who they are, each line with its sources. */
+  about: PrepFact[];
+  /** Recent and relevant: news, posts, launches. `date` is YYYY-MM-DD. */
+  recent: (PrepFact & { date: string | null })[];
+  /**
+   * One honest line when nothing reliable was found about them ("Nothing
+   * public found for dana@…; a same-name profile at another company was
+   * left out."); null otherwise.
+   */
+  nothingFound: string | null;
+}
+
+/** A line from the person's mail with the guests. */
+export interface PrepMailPoint {
+  /** What was last said, what is still open, what someone promised. */
+  kind: "said" | "open" | "promised";
+  text: string;
+  /** YYYY-MM-DD, when the mail says. */
+  date: string | null;
+  /** The thread it comes from, opened in Gmail. */
+  thread: { subject: string; url: string } | null;
+}
+
+export interface MeetingPrepContent {
+  /** Up to three short lines to read first. */
+  brief: string[];
+  /** The other guests: outside ones first, then teammates. */
+  people: PrepPerson[];
+  /** Empty when the mail has nothing with them (or wasn't read). */
+  mail: PrepMailPoint[];
+  /** Outside guests left out of the research (a large meeting). */
+  notResearched: number;
+}
+
+/**
+ * Where a prep's material came from.
+ * - research `used`: Context.dev looked the outside guests up. `skipped`:
+ *   nobody to look up (only teammates). `not_set_up`: the Gateway holds no
+ *   Context.dev key (`setup` says what an admin adds). `failed`: Context.dev
+ *   refused or failed (`message`).
+ * - mail `used`: the person's Gmail was read. `not_connected`: Scribe may
+ *   not read it yet (`connectUrl` asks for it). `failed`: Gmail refused or
+ *   failed (`message`).
+ */
+export interface PrepSources {
+  research:
+    | { state: "used" | "skipped" }
+    | { state: "not_set_up"; setup: string }
+    | { state: "failed"; message: string };
+  mail:
+    | { state: "used" }
+    | { state: "not_connected"; connectUrl: string | null }
+    | { state: "failed"; message: string };
+}
+
+/** What the last run spent: Context.dev credits and the model's tokens. */
+export interface PrepCost {
+  contextCredits: number;
+  model: string | null;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** The state of an event's prep, as the upcoming list carries it. */
+export interface PrepSummary {
+  status: PrepStatus;
+  preparedAt: string | null;
+}
+
+export interface MeetingPrep extends PrepSummary {
+  eventId: string;
+  title: string;
+  /** ISO 8601. */
+  startsAt: string;
+  /** The last one written; null before the first is ready. */
+  content: MeetingPrepContent | null;
+  /** Null while the first one is being prepared. */
+  sources: PrepSources | null;
+  cost: PrepCost | null;
+  /** Why it failed, for the person; null unless `failed`. */
+  error: string | null;
+  /** The prep page in the web app. */
+  url: string;
+}
+
+export interface PrepResponse {
+  prep: MeetingPrep;
 }
 
 // ---------------------------------------------------------------------------

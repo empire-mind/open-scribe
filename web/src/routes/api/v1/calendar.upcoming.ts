@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { waitUntil } from "cloudflare:workers";
 import { api, json, requireApiUser } from "@/server/api";
 import {
   CalendarError,
@@ -7,6 +8,8 @@ import {
   macCalendarReturn,
   upcomingEvents,
 } from "@/server/calendar";
+import { prepareAhead, prepSummaries } from "@/server/prep/preps";
+import { startRun } from "@/server/prep/run";
 
 export const Route = createFileRoute("/api/v1/calendar/upcoming")({
   server: {
@@ -37,8 +40,24 @@ export const Route = createFileRoute("/api/v1/calendar/upcoming")({
           );
         }
         try {
+          const events = await upcomingEvents(request, hours);
+          const preps = await prepSummaries(
+            user,
+            events.map((event) => event.id),
+          );
+          // The Mac app reads this every few minutes: start the preps of the
+          // next hours' meetings with outside guests, after answering.
+          waitUntil(
+            prepareAhead(user, events, {
+              origin: new URL(request.url).origin,
+              startRun,
+            }).catch((error) => console.error("[prep] ahead", error)),
+          );
           return json({
-            events: await upcomingEvents(request, hours),
+            events: events.map((event) => ({
+              ...event,
+              prep: preps[event.id] ?? null,
+            })),
             connected: true,
             calendar: status,
           });

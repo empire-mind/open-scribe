@@ -43,13 +43,19 @@ function Body({ data }: { data: ComingUpData }) {
   if (data.state === "disconnected") {
     return (
       <Message>
-        <span>See your upcoming meetings and take notes in one click.</span>
+        <span>
+          {data.allowMail
+            ? "Scribe now reads your mail with a meeting's guests to prepare you for it. Allow it once, and your meetings are back."
+            : "See your upcoming meetings and take notes in one click."}
+        </span>
         <Button
           size="sm"
           nativeButton={false}
           render={<a href={data.connectUrl} />}
         >
-          {data.reconnect ? "Reconnect" : "Connect"} Google Calendar
+          {data.allowMail
+            ? "Allow"
+            : `${data.reconnect ? "Reconnect" : "Connect"} Google Calendar`}
         </Button>
       </Message>
     );
@@ -124,6 +130,26 @@ function Days({ events }: { events: Event[] }) {
   );
 }
 
+/** Where the event's prep is: ready to read, or being written. */
+function PrepState({ event }: { event: Event }) {
+  if (event.prep?.status !== "ready" && event.prep?.status !== "preparing") {
+    return null;
+  }
+  return (
+    <Link
+      to="/prep/$eventId"
+      params={{ eventId: event.id }}
+      className={
+        event.prep.status === "ready"
+          ? "font-medium text-primary hover:underline"
+          : "hover:underline"
+      }
+    >
+      {event.prep.status === "ready" ? "Prep ready" : "Preparing…"}
+    </Link>
+  );
+}
+
 function EventRow({ event }: { event: Event }) {
   const now = Date.now();
   const start = new Date(event.start).getTime();
@@ -131,11 +157,23 @@ function EventRow({ event }: { event: Event }) {
   const live = now >= start && now < end;
   const soon = start - now <= SOON_MS && now < end;
   const guests = event.attendees.length;
+  // Anyone else on it: the title opens its prep.
+  const preppable = event.attendees.some((guest) => !guest.self);
   return (
     <li className="group flex items-center gap-3">
       <span className="h-9 w-0.5 shrink-0 rounded-full bg-primary/60" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{event.title}</span>
+        {preppable ? (
+          <Link
+            to="/prep/$eventId"
+            params={{ eventId: event.id }}
+            className="block truncate font-medium hover:underline"
+          >
+            {event.title}
+          </Link>
+        ) : (
+          <span className="block truncate font-medium">{event.title}</span>
+        )}
         <span className="flex items-center gap-2 text-sm text-muted-foreground">
           {live && <span className="font-medium text-primary">Now</span>}
           <span className="tabular-nums">
@@ -147,6 +185,7 @@ function EventRow({ event }: { event: Event }) {
               {guests}
             </span>
           )}
+          {preppable && <PrepState event={event} />}
         </span>
       </span>
       {event.conferenceUrl && (

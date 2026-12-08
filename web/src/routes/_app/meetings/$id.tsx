@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Markdown } from "@/client/components/Markdown";
+import { PrepView } from "@/client/components/Prep";
 import { ownerLabel } from "@/client/components/MeetingList";
 import { Page } from "@/client/components/Page";
 import { Transcript } from "@/client/components/Transcript";
@@ -72,6 +73,7 @@ import {
   setMeetingTemplate,
   updateMeeting,
 } from "@/serverFunctions/meetings";
+import { getMeetingPrep } from "@/serverFunctions/prep";
 import { listTemplates } from "@/serverFunctions/templates";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,12 +86,14 @@ export const Route = createFileRoute("/_app/meetings/$id")({
   loader: async ({ params }) => {
     // A mangled link is the same "can't open" page, not a validation error.
     if (!uuid.test(params.id)) throw notFound();
-    const [meeting, templates] = await Promise.all([
+    const [meeting, templates, prep] = await Promise.all([
       getMeeting({ data: { id: params.id } }),
       listTemplates(),
+      // The prep made before the meeting: its owner's alone (null for anyone else).
+      getMeetingPrep({ data: { id: params.id } }),
     ]);
     if (!meeting) throw notFound();
-    return { meeting, templates: templates.templates };
+    return { meeting, templates: templates.templates, prep };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.meeting.title ?? "Meeting"} · Scribe` }],
@@ -136,9 +140,9 @@ const chip =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm text-foreground/80 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-70";
 
 function MeetingPage() {
-  const { meeting, templates } = Route.useLoaderData();
+  const { meeting, templates, prep } = Route.useLoaderData();
   const router = useRouter();
-  const [view, setView] = useState<"notes" | "transcript">("notes");
+  const [view, setView] = useState<"notes" | "transcript" | "prep">("notes");
   const busy =
     meeting.status === "recording" || meeting.status === "processing";
 
@@ -182,7 +186,11 @@ function MeetingPage() {
             value={[view]}
             onValueChange={(next) => {
               const picked = next[0];
-              if (picked === "notes" || picked === "transcript")
+              if (
+                picked === "notes" ||
+                picked === "transcript" ||
+                (picked === "prep" && prep)
+              )
                 setView(picked);
             }}
           >
@@ -192,6 +200,11 @@ function MeetingPage() {
             <ToggleGroupItem value="transcript" className={pressed}>
               Transcript
             </ToggleGroupItem>
+            {prep && (
+              <ToggleGroupItem value="prep" className={pressed}>
+                Prep
+              </ToggleGroupItem>
+            )}
           </ToggleGroup>
           <DateChip meeting={meeting} />
           <FolderChip meeting={meeting} run={run} />
@@ -200,7 +213,9 @@ function MeetingPage() {
       </div>
 
       <article className="text-[15px]">
-        {view === "transcript" ? (
+        {view === "prep" && prep ? (
+          <PrepView prep={prep} />
+        ) : view === "transcript" ? (
           <Transcript segments={meeting.segments} speakers={meeting.speakers} />
         ) : meeting.status === "processing" ? (
           // The template being tried is pinned only once the notes are

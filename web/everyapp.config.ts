@@ -31,6 +31,15 @@ export default defineEveryApp({
     // every-talk--updates either way (resources are named after the Worker,
     // which keeps its first name through the rename to "scribe").
     r2: ["updates"],
+    // Meeting preps run here (src/server/prep/run.ts): a prep takes a minute
+    // or two of lookups and a model call, longer than a request's waitUntil
+    // may. One prep per message; a failed one says so and is never retried.
+    queues: [
+      {
+        name: "PREPS",
+        consumer: { maxBatchSize: 1, maxBatchTimeout: 1, maxRetries: 0 },
+      },
+    ],
   },
   // A shared meeting page: anyone with the unguessable link reads it. The
   // route checks the token itself (src/server/meetings.ts, getSharedMeeting).
@@ -69,9 +78,22 @@ export default defineEveryApp({
   },
   capabilities: {
     members: { access: "read", why: "Shows who can see team notes." },
+    // gmail.readonly (2026-12): meeting preps read the mail with a meeting's
+    // guests. The Gateway refuses every call on a connection that lacks a
+    // scope the app lists, so after the deploy that added it each person
+    // allows Scribe again once (the Gateway's Allow page when their Google
+    // connection already reads mail for another app, like OpenCRM; Google's
+    // consent otherwise), and the calendar waits until they do.
     "google-workspace": {
-      scopes: ["calendar.readonly"],
-      why: "Reads your calendar so the Mac app can remind you before a meeting starts.",
+      scopes: ["calendar.readonly", "gmail.readonly"],
+      why: "Reads your calendar so the Mac app can remind you before a meeting starts, and your mail with a meeting's guests to prepare you for it.",
+    },
+    // Meeting preps look the outside guests up on the web: their address,
+    // their name on the invite and their company's domain go to Context.dev,
+    // never anything from your mail.
+    context: {
+      access: "read",
+      why: "Looks up who a meeting's outside guests are and what their company does, to prepare you for the meeting.",
     },
   },
   // A capability at the top level is required (the app stays closed until
@@ -79,13 +101,22 @@ export default defineEveryApp({
   // Google; only the calendar reminders need it.
   features: {
     calendar: {
-      name: "Google Calendar",
-      why: "Reminds you before a meeting starts and offers to record it.",
+      name: "Google Calendar and Gmail",
+      why: "Reminds you before a meeting starts and offers to record it, and prepares you for it from your mail with its guests.",
       capabilities: ["google-workspace"],
       // Nothing of its own to set. Listed only because the SDK's
       // EveryAppWorkerManifest (cloudflare.config.ts) types a feature as
       // { secrets?, settings? }, which TypeScript refuses to match with an
       // object that has neither (rc.14).
+      secrets: [],
+    },
+    research: {
+      name: "Guest research with Context.dev",
+      why: "Meeting preps say who the outside guests are, with sources. Without it, a prep has your mail with them only.",
+      steps: [
+        "Create an API key in the Context.dev dashboard (the Free plan's 1,000 credits a month cover about 30 new guests): https://context.dev/",
+      ],
+      capabilities: ["context"],
       secrets: [],
     },
   },
