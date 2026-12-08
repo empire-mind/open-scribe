@@ -142,10 +142,17 @@ const attendeeInput = z
   })
   .strict();
 
-/** POST /meetings → 201 `CreateMeetingResponse` */
+/**
+ * POST /meetings → 201 `CreateMeetingResponse`.
+ * `placeholderTitle: true` says the app made `title` up (no calendar event,
+ * nothing typed, e.g. "Meeting at 9:56 PM"): the notes then replace it with
+ * a title from the transcript. Absent, the Mac app's own stand-ins are
+ * recognised; `false` keeps the title whatever it says.
+ */
 export const createMeetingInput = z
   .object({
     title: z.string().trim().min(1).max(255),
+    placeholderTitle: z.boolean().optional(),
     startsAt: z.string().datetime({ offset: true }).optional(),
     calendarEventId: z.string().max(255).optional(),
     attendees: z.array(attendeeInput).max(200).optional(),

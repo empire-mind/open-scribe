@@ -39,6 +39,7 @@ import { folderVisibleTo, meetingOwnedBy, meetingVisibleTo } from "./access";
 import { chunk, rowsPerStatement } from "./d1";
 import { speakerLabels } from "./speakers";
 import { getTemplate, resolveTemplate } from "./templates";
+import { isPlaceholderTitle } from "./titles";
 import type { Viewer } from "./viewer";
 
 const shown = {
@@ -193,6 +194,7 @@ export async function createMeeting(
       ownerUserId: viewer.id,
       ownerEmail: viewer.email ?? null,
       title: input.title,
+      titlePlaceholder: isPlaceholderTitle(input),
       startsAt: input.startsAt ?? new Date().toISOString(),
       calendarEventId: input.calendarEventId ?? null,
       attendees:
@@ -289,8 +291,9 @@ async function loadDetail(meetingId: string) {
 
 /**
  * Change title or visibility; null when no meeting of this owner has the id.
- * Making a meeting private takes it out of team folders, which share
- * everything in them.
+ * A title the owner gives is theirs: the notes never replace it. Making a
+ * meeting private takes it out of team folders, which share everything in
+ * them.
  */
 export async function updateMeeting(
   viewer: Viewer,
@@ -299,7 +302,11 @@ export async function updateMeeting(
 ): Promise<MeetingRow | null> {
   const [row] = await db
     .update(meetings)
-    .set({ ...change, updatedAt: new Date().toISOString() })
+    .set({
+      ...change,
+      ...(change.title !== undefined ? { titlePlaceholder: false } : {}),
+      updatedAt: new Date().toISOString(),
+    })
     .where(owned(viewer, id))
     .returning(shown);
   if (!row) return null;
@@ -423,13 +430,24 @@ export async function finishMeeting(
   return row ? withMine(viewer, row) : null;
 }
 
-/** The meeting's calendar guests, for the notes prompt. */
-export async function attendeesOf(meetingId: string): Promise<Attendee[]> {
+/**
+ * What the notes prompt needs of the meeting: its calendar guests, and
+ * whether its title is a stand-in the notes should replace.
+ */
+export async function meetingForNotes(
+  meetingId: string,
+): Promise<{ attendees: Attendee[]; writeTitle: boolean }> {
   const [row] = await db
-    .select({ attendees: meetings.attendees })
+    .select({
+      attendees: meetings.attendees,
+      titlePlaceholder: meetings.titlePlaceholder,
+    })
     .from(meetings)
     .where(eq(meetings.id, meetingId));
-  return row?.attendees ?? [];
+  return {
+    attendees: row?.attendees ?? [],
+    writeTitle: row?.titlePlaceholder ?? false,
+  };
 }
 
 /** The transcript as one text, with speakers, for the notes prompt. */
@@ -455,12 +473,17 @@ export async function transcriptText(meetingId: string): Promise<string> {
  * the owner can't edit notes then (see editNotes), so the written notes
  * never replace an edit made after the writing began. The notes go first and
  * the status flips after, so edits stay refused until both are in.
+ *
+ * `title`, written with the notes, replaces the meeting's title in the same
+ * statement as the status flip, and only while that title is still a
+ * stand-in: a rename while the notes were being written wins.
  */
 export async function saveNotes(
   meetingId: string,
   markdown: string,
   model: string,
   templateId?: string,
+  title?: string | null,
 ): Promise<void> {
   const written = await db
     .insert(notes)
@@ -495,6 +518,12 @@ export async function saveNotes(
     .set({
       status: "done",
       ...(templateId ? { templateId } : {}),
+      ...(title
+        ? {
+            title: sql`case when ${meetings.titlePlaceholder} then ${title} else ${meetings.title} end`,
+            titlePlaceholder: false,
+          }
+        : {}),
       updatedAt: new Date().toISOString(),
     })
     .where(and(eq(meetings.id, meetingId), eq(meetings.status, "processing")));

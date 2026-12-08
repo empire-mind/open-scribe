@@ -5,10 +5,10 @@ import {
 } from "@every-app/sdk/server";
 import { env, waitUntil } from "cloudflare:workers";
 import {
-  attendeesOf,
   chooseTemplate,
   jottingsText,
   markFailed,
+  meetingForNotes,
   rewriteWithTemplate,
   saveNotes,
   transcriptText,
@@ -19,6 +19,7 @@ import {
   nothingToSummarize,
 } from "./notesPrompt";
 import { resolveTemplate } from "./templates";
+import { splitTitle } from "./titles";
 import type { Viewer } from "./viewer";
 
 /**
@@ -27,7 +28,8 @@ import type { Viewer } from "./viewer";
  * Runs in the background (`waitUntil`) after the Mac app finishes a meeting,
  * or after the owner picks another template (`templateId`, pinned on the
  * meeting only once the notes are saved). `for` is that request, so the
- * Gateway attributes the call to that person.
+ * Gateway attributes the call to that person. A meeting still named with a
+ * stand-in ("Meeting at 9:56 PM") gets a real title from the same answer.
  */
 export async function generateNotes(
   request: Request,
@@ -37,11 +39,13 @@ export async function generateNotes(
 ): Promise<void> {
   try {
     const template = await resolveTemplate(meetingId, templateId);
-    const [transcript, jottings, attendees] = await Promise.all([
-      transcriptText(meetingId),
-      jottingsText(meetingId),
-      attendeesOf(meetingId),
-    ]);
+    const [transcript, jottings, { attendees, writeTitle }] = await Promise.all(
+      [
+        transcriptText(meetingId),
+        jottingsText(meetingId),
+        meetingForNotes(meetingId),
+      ],
+    );
     if (nothingToSummarize({ transcript, jottings })) {
       await saveNotes(
         meetingId,
@@ -59,6 +63,7 @@ export async function generateNotes(
         model: NOTES_MODEL,
         messages: buildNotesMessages({
           title,
+          writeTitle,
           instructions: template.instructions,
           transcript,
           jottings,
@@ -72,9 +77,12 @@ export async function generateNotes(
     const body = (await response.json()) as {
       choices?: { message?: { content?: string } }[];
     };
-    const markdown = body.choices?.[0]?.message?.content?.trim();
+    const answer = body.choices?.[0]?.message?.content?.trim() ?? "";
+    const { title: newTitle, notes: markdown } = writeTitle
+      ? splitTitle(answer)
+      : { title: null, notes: answer };
     if (!markdown) throw new Error("OpenAI answered no content");
-    await saveNotes(meetingId, markdown, NOTES_MODEL, template.id);
+    await saveNotes(meetingId, markdown, NOTES_MODEL, template.id, newTitle);
   } catch (error) {
     console.error("[notes] failed", meetingId, error);
     await markFailed(meetingId);

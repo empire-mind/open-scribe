@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@libsql/client";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -298,14 +299,10 @@ describe("the search migration", () => {
 
     const db = drizzle(createClient({ url: ":memory:" }), { schema });
     await migrate(db, { migrationsFolder: dir });
-    await db.insert(schema.meetings).values({
-      id: "old-meeting",
-      orgId: "acme",
-      ownerUserId: "alice",
-      title: "Legacy armadillo",
-      startsAt: "2025-01-01T10:00:00Z",
-      status: "done",
-    });
+    // In SQL: the schema in the code has columns added after 0004.
+    await db.run(
+      sql`insert into meetings (id, org_id, owner_user_id, title, starts_at, status) values ('old-meeting', 'acme', 'alice', 'Legacy armadillo', '2025-01-01T10:00:00Z', 'done')`,
+    );
     await db.insert(schema.transcriptSegments).values({
       id: "seg-1",
       meetingId: "old-meeting",

@@ -21,6 +21,13 @@ export const meetings = sqliteTable(
     // For showing whose meeting it is; null on meetings from before it was kept.
     ownerEmail: text("owner_email"),
     title: text("title").notNull(),
+    // The title is a stand-in the Mac app made up ("Meeting at 9:56 PM"):
+    // the notes replace it with one from the transcript, once. Never set for
+    // a calendar event's title or one the person typed; cleared when they
+    // rename the meeting.
+    titlePlaceholder: integer("title_placeholder", { mode: "boolean" })
+      .notNull()
+      .default(false),
     startsAt: text("starts_at").notNull(),
     endsAt: text("ends_at"),
     calendarEventId: text("calendar_event_id"),

@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   pending: [] as Promise<unknown>[],
   ai: { status: 200, content: "## Notes\nWritten." },
   prompts: [] as { role: string; content: string }[][],
+  // While set, the notes model answers only once it resolves.
+  gate: null as Promise<void> | null,
 }));
 vi.mock("@/db", () => ({
   get db() {
@@ -35,6 +37,7 @@ vi.mock("@every-app/sdk/server", () => ({
   gatewayRefusal: async () => null,
   createGatewayFetch: () => async (_url: string, init: { body: string }) => {
     h.prompts.push(JSON.parse(init.body).messages);
+    if (h.gate) await h.gate;
     return Response.json(
       { choices: [{ message: { content: h.ai.content } }] },
       { status: h.ai.status },
@@ -120,6 +123,7 @@ beforeAll(async () => {
 beforeEach(() => {
   h.ai = { status: 200, content: "## Notes\nWritten." };
   h.prompts = [];
+  h.gate = null;
 });
 
 async function newMeeting(who: Who, title: string, startsAt?: string) {
@@ -736,5 +740,117 @@ describe("notes editing", () => {
       (await call(meetingById, "GET", "bob", { params: { id } })).body.meeting
         .notes,
     ).toMatchObject({ markdown: "## Notes\nWritten.", editedAt: null });
+  });
+});
+
+describe("a meeting's title", () => {
+  /** A meeting with one line of transcript, created with this body. */
+  async function recorded(body: Record<string, unknown>) {
+    const created = await call(meetingsIndex, "POST", "alice", { body });
+    expect(created.status).toBe(201);
+    const id = created.body.meeting.id as string;
+    await call(segmentsRoute, "POST", "alice", {
+      params: { id },
+      body: [
+        {
+          seq: 0,
+          startedMs: 0,
+          endedMs: 1000,
+          speaker: "them",
+          text: "Dana here. Shall we go over the pricing page?",
+        },
+      ],
+    });
+    return id;
+  }
+  const get = async (id: string) =>
+    (await call(meetingById, "GET", "alice", { params: { id } })).body.meeting;
+  const asksForTitle = () =>
+    h.prompts.at(-1)![0]!.content.includes('"Title: <title>"');
+
+  it("replaces the Mac app's stand-in with one from the notes, once", async () => {
+    const id = await recorded({ title: "Meeting at 9:56\u202fPM" });
+    h.ai.content = "Title: Pricing page review with Dana\n\n## Notes\nWritten.";
+    await call(finishRoute, "POST", "alice", { params: { id } });
+    await settle();
+    expect(asksForTitle()).toBe(true);
+    expect(h.prompts.at(-1)![1]!.content).not.toContain("Meeting at");
+    expect(await get(id)).toMatchObject({
+      title: "Pricing page review with Dana",
+      status: "done",
+      notes: { markdown: "## Notes\nWritten." },
+    });
+    const listed = await call(meetingsIndex, "GET", "alice", {
+      query: "?q=pricing",
+    });
+    expect(listed.body.meetings.map((m: { id: string }) => m.id)).toContain(id);
+
+    // Another template rewrites the notes, never the title it was given.
+    h.ai.content = "## Updates\nRewritten.";
+    await call(meetingById, "PATCH", "alice", {
+      params: { id },
+      body: { templateId: "one-on-one" },
+    });
+    await settle();
+    expect(asksForTitle()).toBe(false);
+    expect((await get(id)).title).toBe("Pricing page review with Dana");
+  });
+
+  it("keeps the stand-in and the notes whole when the model gives no title", async () => {
+    const id = await recorded({ title: "Zoom call" });
+    h.ai.content = "## Notes\nWritten.";
+    await call(finishRoute, "POST", "alice", { params: { id } });
+    await settle();
+    expect(asksForTitle()).toBe(true);
+    expect(await get(id)).toMatchObject({
+      title: "Zoom call",
+      notes: { markdown: "## Notes\nWritten." },
+    });
+  });
+
+  it("never replaces a calendar event's title or one the person gave", async () => {
+    h.ai.content = "Title: Something else\n\n## Notes\nWritten.";
+    const fromEvent = await recorded({
+      title: "Meeting at 9:56 PM",
+      calendarEventId: "evt_1",
+    });
+    const flagged = await recorded({
+      title: "Meeting at 9:56 PM",
+      placeholderTitle: false,
+    });
+    const renamed = await recorded({ title: "Meeting at 9:56 PM" });
+    await call(meetingById, "PATCH", "alice", {
+      params: { id: renamed },
+      body: { title: "Pricing with Dana" },
+    });
+    for (const id of [fromEvent, flagged, renamed]) {
+      await call(finishRoute, "POST", "alice", { params: { id } });
+      await settle();
+      expect(asksForTitle()).toBe(false);
+    }
+    expect((await get(fromEvent)).title).toBe("Meeting at 9:56 PM");
+    expect((await get(flagged)).title).toBe("Meeting at 9:56 PM");
+    expect((await get(renamed)).title).toBe("Pricing with Dana");
+  });
+
+  it("keeps a rename made while the notes are being written", async () => {
+    const id = await recorded({ title: "Untitled", placeholderTitle: true });
+    h.ai.content = "Title: Pricing page review\n\n## Notes\nWritten.";
+    let release!: () => void;
+    h.gate = new Promise((resolve) => (release = resolve));
+    await call(finishRoute, "POST", "alice", { params: { id } });
+    while (h.prompts.length === 0) await new Promise((r) => setTimeout(r, 1));
+    expect(asksForTitle()).toBe(true);
+    await call(meetingById, "PATCH", "alice", {
+      params: { id },
+      body: { title: "Dana, pricing" },
+    });
+    release();
+    await settle();
+    expect(await get(id)).toMatchObject({
+      title: "Dana, pricing",
+      status: "done",
+      notes: { markdown: "## Notes\nWritten." },
+    });
   });
 });

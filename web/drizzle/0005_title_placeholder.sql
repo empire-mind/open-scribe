@@ -1,0 +1,1 @@
+ALTER TABLE `meetings` ADD `title_placeholder` integer DEFAULT false NOT NULL;

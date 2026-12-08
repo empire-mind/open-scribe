@@ -38,6 +38,33 @@ describe("the notes prompt", () => {
     );
   });
 
+  it("asks for a title on the first line only when the meeting has a stand-in", () => {
+    const [system, user] = buildNotesMessages({
+      ...base,
+      title: "Meeting at 9:56 PM",
+      writeTitle: true,
+      jottings: "",
+      transcript: "them: Shall we go over the pricing page?",
+    });
+    expect(system!.content).toContain(
+      'Start your answer with one line "Title: <title>"',
+    );
+    expect(system!.content).toContain(
+      "never with a name the material doesn't give",
+    );
+    // The stand-in says nothing about the meeting, and would leak the time.
+    expect(user!.content).not.toContain("Meeting at 9:56 PM");
+    expect(user!.content.startsWith("Transcript:")).toBe(true);
+
+    const [named, namedUser] = buildNotesMessages({
+      ...base,
+      jottings: "",
+      transcript: "them: Hello.",
+    });
+    expect(named!.content).not.toContain("Title:");
+    expect(namedUser!.content.startsWith("Meeting: Weekly")).toBe(true);
+  });
+
   it("leaves the jottings rules out when there are none", () => {
     const [system, user] = buildNotesMessages({
       ...base,
