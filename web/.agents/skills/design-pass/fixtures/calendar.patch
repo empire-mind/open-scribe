@@ -1,0 +1,531 @@
+diff --git a/web/src/server/designFixture.ts b/web/src/server/designFixture.ts
+new file mode 100644
+index 0000000..257f86f
+--- /dev/null
++++ b/web/src/server/designFixture.ts
+@@ -0,0 +1,431 @@
++// DESIGN FIXTURE, never committed: .agents/skills/design-pass/fixtures/calendar.patch
++// adds this file and its two calls in serverFunctions/home.ts. Under `pnpm dev`
++// only, a `?design-calendar=` parameter stands in for Google Calendar so every
++// state of Coming up and Settings can be shot with made-up events:
++// ok | empty | connect | reconnect | allow-mail | error | unavailable. A
++// `?design-prep=` parameter does the same for meeting preps (designPrep).
++import type {
++  CalendarEvent,
++  CalendarStatus,
++  MeetingPrep,
++  MeetingPrepContent,
++  PrepSources,
++  PrepSummary,
++} from "@/api/contract";
++
++type State =
++  | "ok"
++  | "empty"
++  | "connect"
++  | "reconnect"
++  | "allow-mail"
++  | "error"
++  | "unavailable";
++
++function state(request: Request): State | null {
++  if (!import.meta.env.DEV) return null;
++  // The gateway-lite drops cookies it doesn't know, so the state rides on the
++  // page's address: the request's own (a first load) or its Referer (a
++  // server function the page calls later).
++  const match = /[?&]design-calendar=([a-z-]+)/.exec(
++    `${request.url} ${request.headers.get("referer") ?? ""}`,
++  );
++  const value = match?.[1] as State | undefined;
++  return value &&
++    [
++      "ok",
++      "empty",
++      "connect",
++      "reconnect",
++      "allow-mail",
++      "error",
++      "unavailable",
++    ].includes(
++      value,
++    )
++    ? value
++    : null;
++}
++
++const CONNECT = "https://gateway.example/connect/google-workspace";
++
++export function designCalendarStatus(request: Request): CalendarStatus | null {
++  const s = state(request);
++  if (!s) return null;
++  if (s === "unavailable")
++    return { available: false, reason: "not_configured", setup: null };
++  if (s === "connect" || s === "reconnect" || s === "allow-mail")
++    return {
++      available: true,
++      connected: false,
++      reconnect: s !== "connect",
++      connectUrl: CONNECT,
++    };
++  return { available: true, connected: true };
++}
++
++/** Made-up events: one under way, one about to start, a week of others. */
++export function designCalendarEvents(request: Request): {
++  state: State;
++  events: CalendarEvent[];
++} | null {
++  const s = state(request);
++  if (!s) return null;
++  if (s !== "ok") return { state: s, events: [] };
++  const now = Date.now();
++  const min = 60_000;
++  const day = 24 * 60 * min;
++  const at = (days: number, hour: number, minute = 0) => {
++    const d = new Date(now + days * day);
++    d.setHours(hour, minute, 0, 0);
++    return d.toISOString();
++  };
++  const guests = (...names: string[]) => [
++    { email: "dev@everyapp.localhost", name: "Jordan Avery", self: true },
++    ...names.map((name) => ({
++      email: `${name.split(" ")[0]!.toLowerCase()}@example.com`,
++      name,
++      self: false,
++    })),
++  ];
++  const meet = "https://meet.example/abc-defg-hij";
++  const event = (
++    id: string,
++    title: string,
++    start: string,
++    minutes: number,
++    attendees = guests(),
++    conferenceUrl: string | null = meet,
++  ): CalendarEvent => ({
++    id,
++    title,
++    start,
++    end: new Date(Date.parse(start) + minutes * min).toISOString(),
++    attendees,
++    conferenceUrl,
++    location: null,
++  });
++  return {
++    state: s,
++    events: [
++      event(
++        "design-live",
++        "Design review: onboarding flow",
++        new Date(now - 12 * min).toISOString(),
++        45,
++        guests("Priya Raman", "Tom Becker"),
++      ),
++      event(
++        "design-soon",
++        "Acme Corp: security questionnaire walkthrough",
++        new Date(now + 6 * min).toISOString(),
++        30,
++        guests("Dana Whitfield", "Luis Ortega", "Mei Tanaka"),
++      ),
++      event("design-focus", "Focus time", at(0, 23, 0), 30, guests(), null),
++      event(
++        "design-1",
++        "Weekly product review",
++        at(1, 10),
++        50,
++        guests("Casey Brooks", "Priya Raman"),
++      ),
++      event(
++        "design-2",
++        "Quarterly planning with the Northwind Ventures investment committee and portfolio operations team",
++        at(1, 14, 30),
++        60,
++        guests(
++          "Morgan Lee",
++          "Avery Chen",
++          "Sasha Novak",
++          "Rui Costa",
++          "Noor Haddad",
++          "Elena Petrova",
++          "Kwame Mensah",
++        ),
++      ),
++      event("design-3", "1:1 with Priya", at(2, 15, 30), 30, guests("Priya Raman")),
++      event(
++        "design-4",
++        "Globex follow-up",
++        at(2, 17),
++        30,
++        guests("Ravi Shah"),
++        null,
++      ),
++      event("design-5", "Hiring sync", at(3, 9, 30), 25, guests("Tom Becker")),
++      event(
++        "design-6",
++        "Interview: product designer",
++        at(4, 11),
++        60,
++        guests("Lena Fischer"),
++      ),
++    ],
++  };
++}
++
++/** Coming up's "allow Scribe to read your mail" state. */
++export function designAllowMail(request: Request): boolean {
++  return state(request) === "allow-mail";
++}
++
++/** Made-up prep states on Coming up: one ready, one being written. */
++export function designPrepSummary(eventId: string): PrepSummary | null {
++  const preparedAt = new Date(Date.now() - 40 * 60_000).toISOString();
++  if (eventId === "design-soon") return { status: "ready", preparedAt };
++  if (eventId === "design-1") return { status: "preparing", preparedAt: null };
++  return null;
++}
++
++type PrepState =
++  | "ready"
++  | "again"
++  | "first"
++  | "failed"
++  | "again-failed"
++  | "unavailable"
++  | "missing"
++  | "nothing"
++  | "none"
++  | "not-connected"
++  | "no-guests"
++  | "google-error"
++  | "not-found";
++
++function prepState(request: Request): PrepState | null {
++  if (!import.meta.env.DEV) return null;
++  const match = /[?&]design-prep=([a-z-]+)/.exec(
++    `${request.url} ${request.headers.get("referer") ?? ""}`,
++  );
++  return (match?.[1] as PrepState | undefined) ?? null;
++}
++
++const CONTENT: MeetingPrepContent = {
++  brief: [
++    "Dana leads security at Acme Corp and owns the questionnaire; she asked for SSO before the renewal.",
++    "Luis joined from procurement last month and will want the data processing addendum.",
++    "You promised Dana the SOC 2 bridge letter by Friday; it hasn't gone out.",
++  ],
++  people: [
++    {
++      email: "dana@example.com",
++      name: "Dana Whitfield",
++      teammate: false,
++      headline: "Head of Security at Acme Corp",
++      profileUrl: "https://profiles.example/dana-whitfield",
++      company: {
++        name: "Acme Corp",
++        domain: "acme.example",
++        about:
++          "Makes scheduling software for field service teams; about 400 people.",
++      },
++      about: [
++        {
++          text: "Ran the security programme at Globex for six years before Acme.",
++          sources: [
++            {
++              title: "Dana Whitfield, profile",
++              url: "https://profiles.example/dana-whitfield",
++            },
++          ],
++        },
++        {
++          text: "Wrote about replacing spreadsheet questionnaires with a shared trust page.",
++          sources: [
++            {
++              title: "A trust page instead of 300 questions",
++              url: "https://blog.acme.example/trust-page",
++            },
++            { title: "Context.dev person lookup", url: null },
++          ],
++        },
++      ],
++      recent: [
++        {
++          text: "Acme announced SOC 2 Type II for its own product.",
++          date: "2026-11-18",
++          sources: [
++            {
++              title: "Acme achieves SOC 2 Type II",
++              url: "https://news.example/acme-soc2",
++            },
++          ],
++        },
++      ],
++      nothingFound: null,
++    },
++    {
++      email: "luis@example.com",
++      name: "Luis Ortega",
++      teammate: false,
++      headline: "Procurement Manager at Acme Corp",
++      profileUrl: null,
++      company: null,
++      about: [
++        {
++          text: "Joined Acme's procurement team in November from a logistics company.",
++          sources: [{ title: "Context.dev person lookup", url: null }],
++        },
++      ],
++      recent: [],
++      nothingFound: null,
++    },
++    {
++      email: "mei@example.com",
++      name: "Mei Tanaka",
++      teammate: false,
++      headline: null,
++      profileUrl: null,
++      company: null,
++      about: [],
++      recent: [],
++      nothingFound:
++        "Nothing public found for mei@example.com; a same-name profile at another company was left out.",
++    },
++    {
++      email: "tom@everyapp.localhost",
++      name: "Tom Becker",
++      teammate: true,
++      headline: null,
++      profileUrl: null,
++      company: null,
++      about: [],
++      recent: [],
++      nothingFound: null,
++    },
++  ],
++  mail: [
++    {
++      kind: "said",
++      text: "Dana sent the questionnaire and asked which answers can point to the trust page.",
++      date: "2026-12-03",
++      thread: {
++        subject: "Acme security questionnaire",
++        url: "https://mail.example/thread/1",
++      },
++    },
++    {
++      kind: "promised",
++      text: "You said you'd send the SOC 2 bridge letter by Friday.",
++      date: "2026-12-04",
++      thread: {
++        subject: "Re: Acme security questionnaire",
++        url: "https://mail.example/thread/1",
++      },
++    },
++    {
++      kind: "open",
++      text: "Luis asked whether the data processing addendum covers the EU sub-processors.",
++      date: "2026-12-05",
++      thread: null,
++    },
++  ],
++  notResearched: 0,
++};
++
++const USED: PrepSources = {
++  research: { state: "used" },
++  mail: { state: "used" },
++};
++
++/**
++ * A made-up prep in the state `?design-prep=` names, for the prep page and
++ * the meeting page's Prep tab; or the prep page's refusals. Null without it.
++ */
++export function designPrep(
++  request: Request,
++  eventId: string,
++):
++  | { prep: MeetingPrep; event: CalendarEvent | null }
++  | { error: "not_connected"; connectUrl: string | null }
++  | { error: "not_found" | "no_guests" | "google_error" }
++  | null {
++  const s = prepState(request);
++  if (!s) return null;
++  if (s === "none") return null;
++  if (s === "not-connected") return { error: "not_connected", connectUrl: CONNECT };
++  if (s === "no-guests") return { error: "no_guests" };
++  if (s === "google-error") return { error: "google_error" };
++  if (s === "not-found") return { error: "not_found" };
++  const event =
++    designCalendarEvents(
++      new Request("http://design/?design-calendar=ok"),
++    )?.events.find((e) => e.id === eventId) ??
++    designCalendarEvents(
++      new Request("http://design/?design-calendar=ok"),
++    )!.events[1]!;
++  const preparedAt = new Date(Date.now() - 40 * 60_000).toISOString();
++  const base: MeetingPrep = {
++    status: "ready",
++    preparedAt,
++    eventId: event.id,
++    title: event.title,
++    startsAt: event.start,
++    content: CONTENT,
++    sources: USED,
++    cost: null,
++    error: null,
++    url: `/prep/${event.id}`,
++  };
++  const prep: MeetingPrep =
++    s === "again"
++      ? { ...base, status: "preparing" }
++      : s === "first"
++        ? { ...base, status: "preparing", preparedAt: null, content: null, sources: null }
++        : s === "failed"
++          ? {
++              ...base,
++              status: "failed",
++              preparedAt: null,
++              content: null,
++              sources: null,
++              error: "The prep couldn't be written.",
++            }
++          : s === "again-failed"
++            ? {
++                ...base,
++                status: "failed",
++                error: "Preparing took too long and stopped.",
++              }
++            : s === "unavailable"
++              ? {
++                  ...base,
++                  status: "unavailable",
++                  content: null,
++                  sources: {
++                    research: {
++                      state: "not_set_up",
++                      setup: "everyapp provider add context",
++                    },
++                    mail: { state: "not_connected", connectUrl: CONNECT },
++                  },
++                }
++              : s === "missing"
++                ? {
++                    ...base,
++                    sources: {
++                      research: { state: "not_set_up", setup: "everyapp provider add context" },
++                      mail: { state: "not_connected", connectUrl: CONNECT },
++                    },
++                    content: { ...CONTENT, mail: [] },
++                  }
++                : s === "nothing"
++                  ? {
++                      ...base,
++                      content: {
++                        brief: [],
++                        people: CONTENT.people.map((person) => ({
++                          ...person,
++                          headline: null,
++                          about: [],
++                          recent: [],
++                        })),
++                        mail: [],
++                        notResearched: 0,
++                      },
++                    }
++                  : base;
++  return { prep, event };
++}
+diff --git a/web/src/serverFunctions/home.ts b/web/src/serverFunctions/home.ts
+index ca3d9ca..ed8e8e6 100644
+--- a/web/src/serverFunctions/home.ts
++++ b/web/src/serverFunctions/home.ts
+@@ -12,6 +12,12 @@ import {
+ import { meetingsForEvents } from "@/server/meetings";
+ import { prepareAhead, prepSummaries } from "@/server/prep/preps";
+ import { startRun } from "@/server/prep/run";
++import {
++  designAllowMail,
++  designCalendarEvents,
++  designCalendarStatus,
++  designPrepSummary,
++} from "@/server/designFixture";
+ 
+ /** Who is signed in, Google, the Mac app's sign-in, and the way back. */
+ export const getAccount = createServerFn()
+@@ -21,7 +27,9 @@ export const getAccount = createServerFn()
+     const origin = new URL(request.url).origin;
+     return {
+       user: { email: user.email, orgName: user.orgName ?? "your workspace" },
+-      calendar: await calendarStatus(request, origin),
++      calendar:
++        designCalendarStatus(request) ??
++        (await calendarStatus(request, origin)),
+       appUrl: origin,
+       launcher: gatewayUrl(env),
+       tokensUrl: gatewayUrl(env, "/admin/tokens"),
+@@ -51,6 +59,32 @@ export const getComingUp = createServerFn()
+   .middleware([ensureUserMiddleware])
+   .handler(async ({ context: { user } }): Promise<ComingUp> => {
+     const request = getRequest();
++    const fixture = designCalendarEvents(request);
++    if (fixture) {
++      const status = designCalendarStatus(request)!;
++      if (!status.available) return { state: "unavailable" };
++      if (!status.connected)
++        return {
++          state: "disconnected",
++          connectUrl: status.connectUrl,
++          reconnect: status.reconnect,
++          allowMail: designAllowMail(request),
++        };
++      if (fixture.state === "error")
++        return { state: "error", message: "Couldn't reach Google Calendar." };
++      const recorded = await meetingsForEvents(
++        user,
++        fixture.events.map((event) => event.id),
++      );
++      return {
++        state: "ok",
++        events: fixture.events.map((event) => ({
++          ...event,
++          meetingId: recorded[event.id] ?? null,
++          prep: designPrepSummary(event.id),
++        })),
++      };
++    }
+     const status = await calendarStatus(request, new URL(request.url).origin);
+     if (!status.available) return { state: "unavailable" };
+     if (!status.connected) {
+diff --git a/web/src/serverFunctions/prep.ts b/web/src/serverFunctions/prep.ts
+index a45ec6a..dbe8ee2 100644
+--- a/web/src/serverFunctions/prep.ts
++++ b/web/src/serverFunctions/prep.ts
+@@ -5,6 +5,7 @@ import { z } from "zod";
+ import { meetingsForEvents } from "@/server/meetings";
+ import { prepForMeeting } from "@/server/prep/preps";
+ import { prepOfEvent } from "@/server/prep/requests";
++import { designPrep } from "@/server/designFixture";
+ 
+ const eventInput = z.object({ eventId: z.string().min(1).max(255) }).strict();
+ 
+@@ -16,6 +17,8 @@ export const getEventPrep = createServerFn()
+   .middleware([ensureUserMiddleware])
+   .validator((data: unknown) => eventInput.parse(data))
+   .handler(async ({ data, context: { user } }) => {
++    const fixture = designPrep(getRequest(), data.eventId);
++    if (fixture) return { ...fixture, meetingId: null };
+     const [answer, recorded] = await Promise.all([
+       prepOfEvent(getRequest(), user, data.eventId),
+       meetingsForEvents(user, [data.eventId]),
+@@ -37,6 +40,8 @@ export const getMeetingPrep = createServerFn()
+   .validator((data: unknown) =>
+     z.object({ id: z.string().uuid() }).strict().parse(data),
+   )
+-  .handler(({ data, context: { user } }) =>
+-    prepForMeeting(user, data.id, new URL(getRequest().url).origin),
+-  );
++  .handler(({ data, context: { user } }) => {
++    const fixture = designPrep(getRequest(), "design-soon");
++    if (fixture && "prep" in fixture) return fixture.prep;
++    return prepForMeeting(user, data.id, new URL(getRequest().url).origin);
++  });

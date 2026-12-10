@@ -1,4 +1,5 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon, WarningIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import type {
   MeetingPrep,
@@ -9,9 +10,16 @@ import type {
   PrepSource,
   PrepSources,
 } from "@/api/contract";
-import { Button } from "@talk/ui/components/button";
-import { Spinner } from "@talk/ui/components/spinner";
+import {
+  Btn,
+  btnClass,
+  SectionMessage,
+  Spinner,
+} from "@/client/components/optic";
+import { Note } from "@/client/components/WorkspacePage";
 import { shortDate } from "@talk/ui/lib/dates";
+
+const Waiting = () => <Spinner />;
 
 /**
  * A meeting prep: what to read first, who is coming (each line with its
@@ -33,32 +41,43 @@ export function PrepView({
   }
   if (!content) {
     return prep.status === "failed" ? (
-      <Notice action={onRedo && <Redo onClick={onRedo}>Try again</Redo>}>
-        {prep.error ?? "The prep couldn't be written."}
-      </Notice>
+      <SectionMessage
+        compact
+        tone="bad"
+        icon={WarningIcon}
+        title={prep.error ?? "The prep couldn't be written."}
+        actions={onRedo && <Redo onClick={onRedo}>Try again</Redo>}
+      />
     ) : (
       <>
-        <Notice icon={<Spinner />}>
-          Preparing: looking the guests up and reading your mail with them. It
-          takes a minute or two.
-        </Notice>
+        <SectionMessage
+          compact
+          icon={Waiting}
+          title="Preparing: looking the guests up and reading your mail with them. It takes a minute or two."
+        />
         <PrepToCome />
       </>
     );
   }
   return (
-    <div className="flex flex-col gap-10">
+    <div className="o-prep">
       {prep.status === "preparing" && (
-        <Notice icon={<Spinner />}>Preparing it again…</Notice>
+        <Note icon={<Spinner />}>Preparing it again…</Note>
       )}
       {prep.status === "failed" && (
-        <Notice action={onRedo && <Redo onClick={onRedo}>Try again</Redo>}>
+        <Note
+          tone="warn"
+          action={onRedo && <Redo onClick={onRedo}>Try again</Redo>}
+        >
           {prep.error ?? "It couldn't be prepared again."} This is the earlier
           one.
-        </Notice>
+        </Note>
       )}
       <div
-        className={`flex flex-col gap-10 ${prep.status === "preparing" ? "opacity-50" : ""}`}
+        className={cn(
+          "o-prep-body",
+          prep.status === "preparing" && "o-prep-stale",
+        )}
       >
         <Content content={content} sources={sources} />
       </div>
@@ -84,7 +103,7 @@ function Content({
   return (
     <>
       {empty ? (
-        <p className="leading-relaxed text-muted-foreground">
+        <p className="o-prep-muted">
           {researched
             ? "Nothing found: no public profile matched these guests' addresses"
             : "Nothing found"}
@@ -94,56 +113,54 @@ function Content({
         </p>
       ) : (
         content.brief.length > 0 && (
-          <Section title="Going in">
-            <ul className="flex flex-col gap-1.5 text-[15px] leading-relaxed">
+          <PrepSection title="Going in">
+            <ul className="o-prep-list">
               {content.brief.map((line, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <span className="mt-2.5 size-1 shrink-0 rounded-full bg-foreground/40" />
-                  {line}
+                <li key={i}>
+                  <span aria-hidden className="o-md-dot" />
+                  <span>{line}</span>
                 </li>
               ))}
             </ul>
-          </Section>
+          </PrepSection>
         )
       )}
 
       {(outside.length > 0 || content.notResearched > 0) && (
-        <Section title="Who's coming">
+        <PrepSection title="Who's coming">
           <ResearchNotice research={sources?.research} />
-          <ul className="flex flex-col divide-y divide-dashed divide-border">
+          <ul className="o-prep-people">
             {outside.map((person) => (
               <Person key={person.email} person={person} />
             ))}
           </ul>
           {content.notResearched > 0 && (
-            <p className="text-sm text-muted-foreground">
+            <p className="o-prep-small">
               {content.notResearched} more outside{" "}
               {content.notResearched === 1 ? "guest wasn't" : "guests weren't"}{" "}
               looked up: a prep covers the first six.
             </p>
           )}
-        </Section>
+        </PrepSection>
       )}
 
-      <Section title="From your mail">
+      <PrepSection title="From your mail">
         <MailNotice mail={sources?.mail} />
         {content.mail.length > 0 ? (
-          <ul className="flex flex-col gap-3 text-[15px] leading-relaxed">
+          <ul className="o-prep-mail">
             {content.mail.map((point, i) => (
               <MailPoint key={i} point={point} />
             ))}
           </ul>
         ) : (
           sources?.mail.state === "used" && (
-            <p className="text-sm text-muted-foreground">
-              No recent mail with them.
-            </p>
+            <p className="o-prep-small">No recent mail with them.</p>
           )
         )}
-      </Section>
+      </PrepSection>
 
       {teammates.length > 0 && (
-        <p className="text-sm text-muted-foreground">
+        <p className="o-prep-small">
           Also from your team:{" "}
           {teammates.map((person) => person.name ?? person.email).join(", ")}.
         </p>
@@ -152,10 +169,16 @@ function Content({
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function PrepSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <section className="o-prep-sec">
+      <h3>{title}</h3>
       {children}
     </section>
   );
@@ -163,52 +186,45 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Person({ person }: { person: PrepPerson }) {
   return (
-    <li className="flex flex-col gap-2 py-5 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span className="font-medium">
+    <li className="o-prep-person">
+      <div className="o-prep-who">
+        <span className="o-prep-name">
           {person.name ?? person.email}
-          {person.headline && (
-            <span className="font-normal text-muted-foreground">
-              {" "}
-              · {person.headline}
-            </span>
-          )}
+          {person.headline && <span> · {person.headline}</span>}
         </span>
-        <span className="flex items-center gap-3 text-sm text-muted-foreground">
+        <span className="o-prep-contact">
           {person.name && <span>{person.email}</span>}
           {person.profileUrl && (
             <a
               href={person.profileUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-foreground"
+              className="o-ws-link"
             >
               Profile
-              <ExternalLink className="size-3" />
+              <ArrowSquareOutIcon aria-hidden />
             </a>
           )}
         </span>
       </div>
       {person.company?.about && (
-        <p className="text-sm text-muted-foreground">
-          <span className="text-foreground/80">{person.company.name}</span>
+        <p className="o-prep-company">
+          <span>{person.company.name}</span>
           {": "}
           {person.company.about}
         </p>
       )}
       {person.about.length > 0 && (
-        <ul className="flex flex-col gap-1.5 text-[15px] leading-relaxed">
+        <ul className="o-prep-list">
           {person.about.map((fact, i) => (
             <Fact key={i} fact={fact} />
           ))}
         </ul>
       )}
       {person.recent.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Recent
-          </h3>
-          <ul className="flex flex-col gap-1.5 text-[15px] leading-relaxed">
+        <div className="o-prep-recent">
+          <h4 className="o-prep-label">Recent</h4>
+          <ul className="o-prep-list">
             {person.recent.map((fact, i) => (
               <Fact key={i} fact={fact} date={fact.date} />
             ))}
@@ -216,7 +232,7 @@ function Person({ person }: { person: PrepPerson }) {
         </div>
       )}
       {person.nothingFound && (
-        <p className="text-sm text-muted-foreground">{person.nothingFound}</p>
+        <p className="o-prep-small">{person.nothingFound}</p>
       )}
     </li>
   );
@@ -224,16 +240,16 @@ function Person({ person }: { person: PrepPerson }) {
 
 function Fact({ fact, date }: { fact: PrepFact; date?: string | null }) {
   return (
-    <li className="flex gap-2.5">
-      <span className="mt-2.5 size-1 shrink-0 rounded-full bg-foreground/40" />
+    <li>
+      <span aria-hidden className="o-md-dot" />
       <span>
         {date && (
-          <span className="tabular-nums text-muted-foreground">
+          <span className="o-prep-date">
             {shortDate(`${date}T12:00:00`)} ·{" "}
           </span>
         )}
         {fact.text}{" "}
-        <span className="inline-flex flex-wrap gap-1 align-middle">
+        <span className="o-prep-srcs">
           {fact.sources.map((source, i) => (
             <SourceChip key={i} source={source} />
           ))}
@@ -242,9 +258,6 @@ function Fact({ fact, date }: { fact: PrepFact; date?: string | null }) {
     </li>
   );
 }
-
-const chip =
-  "inline-flex max-w-48 items-center truncate rounded-full border border-border px-2 text-xs leading-5 text-muted-foreground";
 
 /** A source as a small link; one with no page (a lookup) is plain text. */
 function SourceChip({ source }: { source: PrepSource }) {
@@ -255,12 +268,12 @@ function SourceChip({ source }: { source: PrepSource }) {
       target="_blank"
       rel="noreferrer"
       title={source.title}
-      className={`${chip} hover:bg-accent hover:text-foreground`}
+      className="o-prep-src"
     >
       {label}
     </a>
   ) : (
-    <span title={source.title} className={chip}>
+    <span title={source.title} className="o-prep-src">
       {label}
     </span>
   );
@@ -288,11 +301,11 @@ const kinds: Record<PrepMailPoint["kind"], string> = {
 
 function MailPoint({ point }: { point: PrepMailPoint }) {
   return (
-    <li className="flex flex-col gap-0.5">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <li>
+      <span className="o-prep-label">
         {kinds[point.kind]}
         {point.date && (
-          <span className="tabular-nums">
+          <span className="o-tnum">
             {" "}
             · {shortDate(`${point.date}T12:00:00`)}
           </span>
@@ -306,7 +319,7 @@ function MailPoint({ point }: { point: PrepMailPoint }) {
             target="_blank"
             rel="noreferrer"
             title="Open the thread in Gmail"
-            className={`${chip} align-middle hover:bg-accent hover:text-foreground`}
+            className="o-prep-src"
           >
             {point.thread.subject}
           </a>
@@ -323,19 +336,19 @@ function ResearchNotice({
 }) {
   if (research?.state === "not_set_up") {
     return (
-      <Notice>
+      <Note>
         The guests weren't looked up on the web: Context.dev isn't set up on
         this workspace. An admin adds a Context.dev key to the Every App Gateway
-        (<code className="text-xs">everyapp provider add context</code>
+        (<code>everyapp provider add context</code>
         ).
-      </Notice>
+      </Note>
     );
   }
   if (research?.state === "failed") {
     return (
-      <Notice>
+      <Note tone="warn">
         The guests couldn't be looked up on the web. {research.message}
-      </Notice>
+      </Note>
     );
   }
   return null;
@@ -344,27 +357,22 @@ function ResearchNotice({
 function MailNotice({ mail }: { mail: PrepSources["mail"] | undefined }) {
   if (mail?.state === "not_connected") {
     return (
-      <Notice
+      <Note
         action={
           mail.connectUrl && (
-            <Button
-              size="sm"
-              variant="outline"
-              nativeButton={false}
-              render={<a href={mail.connectUrl} />}
-            >
+            <a href={mail.connectUrl} className={btnClass("secondary", "sm")}>
               Allow
-            </Button>
+            </a>
           )
         }
       >
         Scribe may not read your mail yet. Allow it to read your Gmail, and the
         next prep says what was last said with these guests.
-      </Notice>
+      </Note>
     );
   }
   if (mail?.state === "failed") {
-    return <Notice>Your mail couldn't be read. {mail.message}</Notice>;
+    return <Note tone="warn">Your mail couldn't be read. {mail.message}</Note>;
   }
   return null;
 }
@@ -378,9 +386,9 @@ function Unavailable({
   onRedo?: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">Nothing to prepare with</h2>
-      <p className="max-w-xl leading-relaxed text-muted-foreground">
+    <div className="o-prep o-prep-none">
+      <h3>Nothing to prepare with</h3>
+      <p className="o-prep-muted">
         A prep looks the guests up on the web and reads your mail with them, and
         neither is possible now.
       </p>
@@ -401,33 +409,30 @@ function Footer({ prep, onRedo }: { prep: MeetingPrep; onRedo?: () => void }) {
     prep.sources?.mail.state === "used" && "your Gmail",
   ].filter(Boolean);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
+    <div className="o-prep-foot">
       <span>
         {prep.preparedAt ? `Prepared ${ago(prep.preparedAt)}` : "Prepared"}
         {from.length > 0 && ` from ${from.join(" and ")}`}. Only you see it.
       </span>
       {onRedo && prep.status !== "preparing" && (
-        <Redo onClick={onRedo} ghost>
-          Prepare again
-        </Redo>
+        <Redo onClick={onRedo}>Prepare again</Redo>
       )}
     </div>
   );
 }
 
+/** Every retry in Scribe is this one shape: a small secondary button. */
 function Redo({
   onClick,
-  ghost = false,
   children,
 }: {
   onClick: () => void;
-  ghost?: boolean;
   children: ReactNode;
 }) {
   return (
-    <Button variant={ghost ? "ghost" : "outline"} size="sm" onClick={onClick}>
+    <Btn variant="secondary" size="sm" onClick={onClick}>
       {children}
-    </Button>
+    </Btn>
   );
 }
 
@@ -441,48 +446,20 @@ function ago(iso: string): string {
   return `on ${shortDate(iso)}`;
 }
 
-/** A state the prep is in, where the prep would be. */
-function Notice({
-  icon,
-  action,
-  children,
-}: {
-  icon?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-      <span className="flex items-center gap-2">
-        {icon}
-        <span>{children}</span>
-      </span>
-      {action}
-    </div>
-  );
-}
-
-/** The shape of a prep on its way: a few lines, then people. */
+/** The shape of a prep on its way: a few lines, then people (Optic's ghosts). */
 function PrepToCome() {
-  const people = [
-    ["w-40", ["w-11/12", "w-8/12"]],
-    ["w-32", ["w-9/12", "w-7/12"]],
+  const blocks = [
+    [96, ["83%", "58%"]],
+    [160, ["92%", "67%"]],
+    [128, ["75%", "58%"]],
   ] as const;
   return (
-    <div aria-hidden className="mt-8 flex animate-pulse flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <span className="h-3.5 w-24 rounded-full bg-foreground/15" />
-        <span className="h-2.5 w-10/12 rounded-full bg-foreground/10" />
-        <span className="h-2.5 w-7/12 rounded-full bg-foreground/10" />
-      </div>
-      {people.map(([name, lines], i) => (
-        <div key={i} className="flex flex-col gap-3">
-          <span className={`h-3.5 rounded-full bg-foreground/15 ${name}`} />
-          {lines.map((line, j) => (
-            <span
-              key={j}
-              className={`h-2.5 rounded-full bg-foreground/10 ${line}`}
-            />
+    <div aria-hidden className="o-prep-ghosts">
+      {blocks.map(([head, lines], i) => (
+        <div key={i}>
+          <span className="o-ghost o-prep-ghost-head" style={{ width: head }} />
+          {lines.map((width, j) => (
+            <span key={j} className="o-ghost" style={{ width }} />
           ))}
         </div>
       ))}

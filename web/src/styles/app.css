@@ -1,6 +1,14 @@
-/* The theme and component styles are packages/ui's, shared with the desktop
-   app (@talk/ui/styles.css). Tailwind scans this app's sources on its own;
-   the shared components live in node_modules, which it skips, so they are
-   listed here. Only the primitives: web uses none of the desktop screens. */
+/* The theme and component styles are packages/ui's (@talk/ui/styles.css).
+   Tailwind scans this app's sources on its own; the shared components live in
+   node_modules, which it skips, so they are listed here.
+
+   Every page wears Optic, OpenSEO's design system: optic.css and the area
+   files are copied from OpenSEO (see their first line); scribe.css is
+   Scribe's own pages, built from Optic's tokens. */
 @import "@talk/ui/styles.css";
+@import "./optic.css";
+@import "./optic/workspace.css";
+@import "./optic/auth.css";
+@import "./optic/status.css";
+@import "./scribe.css";
 @source "../../node_modules/@talk/ui/src/components/ui";

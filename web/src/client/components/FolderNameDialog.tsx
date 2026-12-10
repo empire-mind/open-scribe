@@ -1,76 +1,73 @@
-import { useEffect, useState } from "react";
-import { Button } from "@talk/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@talk/ui/components/dialog";
+import { useId, useState } from "react";
+import { Btn, GlassDialog } from "@/client/components/optic";
+import { Field, FieldLabel } from "@talk/ui/components/field";
 import { Input } from "@talk/ui/components/input";
 
-/** Name a new folder, or rename one. */
+/** Name a new folder, or rename one. Render it only while open. */
 export function FolderNameDialog({
-  open,
-  onOpenChange,
+  onClose,
   title,
   description,
   submitLabel,
   initialName = "",
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   title: string;
   description?: string;
   submitLabel: string;
   initialName?: string;
   onSubmit: (name: string) => Promise<void>;
 }) {
+  const inputId = useId();
   const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
-  useEffect(() => {
-    if (open) setName(initialName);
-  }, [open, initialName]);
-
+  const next = name.trim();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (!name.trim()) return;
-            setPending(true);
-            try {
-              await onSubmit(name.trim());
-            } finally {
-              setPending(false);
-            }
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            {description && (
-              <DialogDescription>{description}</DialogDescription>
-            )}
-          </DialogHeader>
+    <GlassDialog
+      title={title}
+      description={description}
+      closeButton
+      busy={pending}
+      onClose={onClose}
+    >
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!next) return;
+          setPending(true);
+          try {
+            await onSubmit(next);
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        <Field>
+          <FieldLabel htmlFor={inputId}>Folder name</FieldLabel>
           <Input
+            id={inputId}
             autoFocus
-            aria-label="Folder name"
             placeholder="Customer calls"
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
           />
-          <DialogFooter>
-            <Button type="submit" disabled={!name.trim() || pending}>
-              {submitLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </Field>
+        <div className="o-dialog-actions">
+          <Btn variant="quiet" disabled={pending} onClick={onClose}>
+            Cancel
+          </Btn>
+          <Btn
+            type="submit"
+            variant="primary"
+            pending={pending}
+            disabled={!next || next === initialName}
+          >
+            {submitLabel}
+          </Btn>
+        </div>
+      </form>
+    </GlassDialog>
   );
 }

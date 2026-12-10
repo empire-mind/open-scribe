@@ -1,12 +1,14 @@
-import { Link } from "@tanstack/react-router";
-import { FileText, Users } from "lucide-react";
-import type { ReactNode } from "react";
-import { Badge } from "@talk/ui/components/badge";
-import { dayLabel, groupByDay, timeOfDay } from "@talk/ui/lib/dates";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { UsersIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
+import { type ReactNode, useSyncExternalStore } from "react";
+import { DataGrid, type GridColumn } from "@/client/components/optic";
+import { dayLabel, timeOfDay } from "@talk/ui/lib/dates";
 import type { listMeetings } from "@/server/meetings";
 
 export type MeetingRow = Awaited<ReturnType<typeof listMeetings>>[number];
 
+/** A meeting that isn't done says so; a done one says nothing. */
 const statusLabel = {
   recording: "Recording",
   processing: "Writing notes",
@@ -19,73 +21,119 @@ export function ownerLabel(meeting: MeetingRow): string {
   return meeting.ownerEmail ?? "A teammate";
 }
 
-/** Meetings grouped by day, newest first, each linking to its notes. */
+const COLUMNS: GridColumn<MeetingRow>[] = [
+  {
+    id: "title",
+    header: "Meeting",
+    width: "minmax(160px, 1fr)",
+    cell: (meeting) => (
+      <span className="o-mt">
+        {/* A real link, so the row opens in a new tab too; the row's own
+            click and Enter open it otherwise. */}
+        <Link
+          to="/meetings/$id"
+          params={{ id: meeting.id }}
+          className="o-mt-link"
+          tabIndex={-1}
+          title={meeting.title}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {meeting.title}
+        </Link>
+        {meeting.visibility === "team" ? (
+          <UsersIcon
+            className="o-mt-team"
+            role="img"
+            aria-label="Shared with the team"
+          />
+        ) : null}
+        {/* Whose it is, only when it isn't yours; then how far it got. */}
+        {!meeting.mine || meeting.status !== "done" ? (
+          <span className="o-mt-sub">
+            {meeting.mine ? null : (
+              <span className="o-mt-by" title={ownerLabel(meeting)}>
+                {ownerLabel(meeting)}
+              </span>
+            )}
+            {meeting.status !== "done" ? (
+              <span className={cn("o-mt-status", `o-mt-${meeting.status}`)}>
+                {statusLabel[meeting.status]}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
+    ),
+  },
+  {
+    id: "when",
+    header: "When",
+    width: "168px",
+    align: "end",
+    cell: (meeting) => (
+      <span className="o-mt-muted">
+        {dayLabel(new Date(meeting.startsAt))}, {timeOfDay(meeting.startsAt)}
+      </span>
+    ),
+  },
+];
+
+/** On a phone the title keeps the room: today's time, or the day. */
+const PHONE_COLUMNS: GridColumn<MeetingRow>[] = [
+  COLUMNS[0]!,
+  {
+    id: "when",
+    header: "When",
+    width: "max-content",
+    align: "end",
+    cell: (meeting) => {
+      const day = dayLabel(new Date(meeting.startsAt));
+      return (
+        <span className="o-mt-muted">
+          {day === "Today" ? timeOfDay(meeting.startsAt) : day}
+        </span>
+      );
+    },
+  },
+];
+
+const PHONE = "(max-width: 640px)";
+function usePhone() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
+/** Meetings, newest first, each opening its notes. */
 export function MeetingList({
+  label,
   meetings,
-  action,
+  actions,
 }: {
+  label: string;
   meetings: MeetingRow[];
-  /** Something to show at the end of each row on hover (remove from folder). */
-  action?: (meeting: MeetingRow) => ReactNode;
+  /** A row's own actions (a ⋯ menu), shown on hover or focus. */
+  actions?: (meeting: MeetingRow) => ReactNode;
 }) {
+  const navigate = useNavigate();
+  const phone = usePhone();
   return (
-    <div className="flex flex-col gap-6">
-      {groupByDay(meetings, (meeting) => meeting.startsAt).map((group) => (
-        <section key={group.day}>
-          <h2 className="mb-1 px-3 text-sm font-medium text-muted-foreground">
-            {dayLabel(group.date)}
-          </h2>
-          <ul>
-            {group.items.map((meeting) => (
-              <li key={meeting.id} className="group relative">
-                <Link
-                  to="/meetings/$id"
-                  params={{ id: meeting.id }}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent"
-                >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
-                    <FileText className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">
-                      {meeting.title}
-                    </span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {ownerLabel(meeting)}
-                    </span>
-                  </span>
-                  {meeting.status !== "done" && (
-                    <Badge
-                      variant={
-                        meeting.status === "failed"
-                          ? "destructive"
-                          : "secondary"
-                      }
-                    >
-                      {statusLabel[meeting.status]}
-                    </Badge>
-                  )}
-                  {meeting.visibility === "team" && (
-                    <Users
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-label="Shared with the team"
-                    />
-                  )}
-                  <span className="w-20 shrink-0 text-right text-sm tabular-nums text-muted-foreground">
-                    {timeOfDay(meeting.startsAt)}
-                  </span>
-                  {action && <span className="w-7 shrink-0" />}
-                </Link>
-                {action && (
-                  <span className="reveal-on-hover absolute right-3 top-1/2 -translate-y-1/2">
-                    {action(meeting)}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <DataGrid
+      label={label}
+      columns={phone ? PHONE_COLUMNS : COLUMNS}
+      rows={meetings}
+      getRowId={(meeting) => meeting.id}
+      onRowOpen={(meeting) =>
+        void navigate({ to: "/meetings/$id", params: { id: meeting.id } })
+      }
+      rowActions={actions}
+      actionsWidth="48px"
+    />
   );
 }

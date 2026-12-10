@@ -1,17 +1,24 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import type { LinkOptions } from "@tanstack/react-router";
 import {
-  ChevronLeft,
-  Folder,
-  House,
-  LayoutTemplate,
-  Plus,
-  Settings,
-  Users,
-} from "lucide-react";
+  CalendarBlankIcon,
+  CaretLeftIcon,
+  FolderIcon,
+  GearSixIcon,
+  LayoutIcon,
+  PlusIcon,
+  UsersIcon,
+} from "@phosphor-icons/react";
 import { type ComponentType, useState } from "react";
 import { toast } from "sonner";
 import { FolderNameDialog } from "@/client/components/FolderNameDialog";
+import { NewNoteButton } from "@/client/components/NewNoteButton";
+import { Wordmark } from "@/client/components/Wordmark";
 import {
   Sidebar,
   SidebarContent,
@@ -29,6 +36,8 @@ import {
 import type { Folder as FolderRow } from "@/api/contract";
 import { createFolder } from "@/serverFunctions/folders";
 
+// OpenSEO's sidebar row (src/client/components/Sidebar.tsx); Optic restyles
+// the current row as a flat fill with the icon in the accent.
 const navButtonClass =
   "relative text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:before:absolute data-active:before:inset-y-1 data-active:before:left-0 data-active:before:w-[3px] data-active:before:rounded-r-full data-active:before:bg-primary";
 
@@ -36,12 +45,17 @@ function NavLink({
   icon: Icon,
   label,
   link,
+  alsoActiveOn,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
   link: LinkOptions;
+  /** Paths under this item that aren't its route (a meeting under Meetings). */
+  alsoActiveOn?: string[];
 }) {
   const { setOpenMobile } = useSidebar();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const under = alsoActiveOn?.some((path) => pathname.startsWith(path));
   return (
     <SidebarMenuItem>
       <Link
@@ -52,7 +66,7 @@ function NavLink({
         {({ isActive }) => (
           <SidebarMenuButton
             render={<span />}
-            isActive={isActive}
+            isActive={isActive || under}
             className={navButtonClass}
           >
             <Icon className="size-4" />
@@ -77,30 +91,37 @@ function FolderGroup({
 }) {
   return (
     <SidebarGroup className="py-1">
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
-      <SidebarGroupAction title={`New folder in ${label}`} onClick={onAdd}>
-        <Plus />
-        <span className="sr-only">New folder in {label}</span>
-      </SidebarGroupAction>
+      <SidebarGroupLabel className="h-7">{label}</SidebarGroupLabel>
+      {/* On the label's line, in its ink; an empty group offers its own row. */}
+      {folders.length > 0 && (
+        <SidebarGroupAction
+          title={`New folder in ${label}`}
+          onClick={onAdd}
+          className="top-2 text-sidebar-foreground/70"
+        >
+          <PlusIcon />
+          <span className="sr-only">New folder in {label}</span>
+        </SidebarGroupAction>
+      )}
       <SidebarGroupContent>
         <SidebarMenu>
           {folders.map((folder) => (
             <NavLink
               key={folder.id}
-              icon={Folder}
+              icon={FolderIcon}
               label={folder.name}
               link={{ to: "/folders/$id", params: { id: folder.id } }}
             />
           ))}
           {folders.length === 0 && (
             <SidebarMenuItem>
-              <button
-                type="button"
+              <SidebarMenuButton
                 onClick={onAdd}
-                className="px-2 py-1 text-left text-xs text-sidebar-foreground/50 hover:text-sidebar-foreground"
+                className="text-sidebar-foreground/60 hover:text-sidebar-foreground"
               >
-                {empty}
-              </button>
+                <PlusIcon className="size-4" />
+                <span className="truncate">{empty}</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           )}
         </SidebarMenu>
@@ -128,6 +149,7 @@ export function AppSidebar({
     try {
       const folder = await createFolder({ data: { name, space: adding } });
       setAdding(null);
+      setOpenMobile(false);
       await router.invalidate();
       await navigate({ to: "/folders/$id", params: { id: folder.id } });
     } catch {
@@ -137,22 +159,24 @@ export function AppSidebar({
 
   return (
     <Sidebar variant="inset" collapsible="offcanvas" className="md:!p-0">
-      <SidebarHeader className="gap-0 px-3 pb-1 pt-2">
+      <SidebarHeader className="gap-0 px-2 pb-1 pt-2">
+        {/* The way back up, first in the sidebar as in every Every App app. */}
         <a
           href={launcher}
           aria-label="Back to Every App"
           className="mb-1 inline-flex h-7 w-fit items-center gap-0.5 rounded-md pl-0.5 pr-2 text-sm text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground"
         >
-          <ChevronLeft className="size-4" aria-hidden />
+          <CaretLeftIcon className="size-4" aria-hidden />
           <span>Every App</span>
         </a>
         <Link
           to="/"
           onClick={() => setOpenMobile(false)}
-          className="truncate px-1 pb-2 text-base font-semibold text-sidebar-foreground"
+          className="o-brand o-brand-sm px-2 pb-3 pt-0.5"
         >
-          Scribe
+          <Wordmark />
         </Link>
+        <NewNoteButton />
       </SidebarHeader>
 
       <SidebarContent>
@@ -161,12 +185,13 @@ export function AppSidebar({
             <SidebarGroupContent>
               <SidebarMenu>
                 <NavLink
-                  icon={House}
-                  label="Home"
+                  icon={CalendarBlankIcon}
+                  label="Meetings"
                   link={{ to: "/", activeOptions: { exact: true } }}
+                  alsoActiveOn={["/meetings/", "/prep/"]}
                 />
                 <NavLink
-                  icon={Users}
+                  icon={UsersIcon}
                   label="Shared with me"
                   link={{ to: "/shared" }}
                 />
@@ -188,33 +213,34 @@ export function AppSidebar({
         </nav>
       </SidebarContent>
 
-      <SidebarFooter className="gap-0 border-t border-sidebar-border">
+      <SidebarFooter className="gap-0 border-t border-sidebar-border pb-safe">
         <SidebarMenu>
           <NavLink
-            icon={LayoutTemplate}
+            icon={LayoutIcon}
             label="Templates"
             link={{ to: "/templates" }}
           />
           <NavLink
-            icon={Settings}
+            icon={GearSixIcon}
             label="Settings"
             link={{ to: "/settings" }}
           />
         </SidebarMenu>
       </SidebarFooter>
 
-      <FolderNameDialog
-        open={adding !== null}
-        onOpenChange={(open) => !open && setAdding(null)}
-        title={adding === "team" ? `New folder in ${orgName}` : "New folder"}
-        description={
-          adding === "team"
-            ? "Everyone on the team sees this folder and the notes in it."
-            : "Only you see this folder."
-        }
-        submitLabel="Create folder"
-        onSubmit={add}
-      />
+      {adding ? (
+        <FolderNameDialog
+          onClose={() => setAdding(null)}
+          title={adding === "team" ? `New folder in ${orgName}` : "New folder"}
+          description={
+            adding === "team"
+              ? "Everyone on the team sees this folder and the notes in it."
+              : "Only you see this folder."
+          }
+          submitLabel="Create folder"
+          onSubmit={add}
+        />
+      ) : null}
     </Sidebar>
   );
 }

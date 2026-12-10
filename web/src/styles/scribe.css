@@ -1,0 +1,1030 @@
+/* Scribe's own pages on Optic: only Optic's tokens (--o-*) and its scale
+   (type 12/13/15/20/24, the 4px space scale, the lead box). Shared pieces are
+   Optic's own classes; this file holds what OpenSEO has no page for. */
+
+/* ═══════════════ Brand ═══════════════ */
+/* Scribe's mark and name, sized by --o-brand-h like OpenSEO's wordmark. */
+.o-scribe-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--o-brand-h, 24px) * 0.4);
+  color: var(--o-ink);
+  font-family: var(--o-font);
+  font-size: var(--o-brand-h, 24px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.o-scribe-mark svg {
+  flex: none;
+  width: auto;
+  height: calc(var(--o-brand-h, 24px) * 1.25);
+}
+
+/* The sidebar's New note: under the name, where OpenSEO has its project
+   switcher; full width, its text on the nav's edge. (Optic sizes the
+   header's links as the app name; this one is a button.) */
+:root[data-finish="optic"] [data-slot="sidebar-header"] > a.o-new-note {
+  justify-content: flex-start;
+  width: 100%;
+  margin-bottom: 4px;
+  font-size: var(--o-t-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* ═══════════════ Coming up ═══════════════ */
+.o-cu-pager {
+  display: flex;
+  gap: 2px;
+  margin-right: -6px;
+}
+.o-cu-days > li + li {
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+/* A day: its date on the left, its meetings on the right. */
+.o-cu-day {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 0 16px;
+  padding: 12px var(--o-pad);
+}
+.o-cu-date {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 6px;
+}
+.o-cu-dnum {
+  min-width: 28px;
+  font-size: var(--o-t-xl);
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.o-cu-dname {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--o-t-xs);
+  line-height: 14px;
+  font-weight: 500;
+}
+.o-cu-dname > span {
+  color: var(--o-ink-2);
+  font-weight: 400;
+}
+.o-cu-events {
+  display: flex;
+  flex-direction: column;
+}
+/* A meeting: its time, its name and guests, then its actions. */
+.o-cu-ev {
+  display: grid;
+  grid-template-columns:
+    172px minmax(0, max-content) auto auto minmax(0, 1fr)
+    auto;
+  grid-template-areas: "time name guests prep . acts";
+  align-items: center;
+  gap: 0 12px;
+  min-height: 44px;
+}
+.o-cu-time {
+  grid-area: time;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--o-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.o-cu-now {
+  color: var(--o-accent-text);
+  font-weight: 600;
+}
+.o-cu-name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.o-cu-guests {
+  grid-area: guests;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-variant-numeric: tabular-nums;
+}
+.o-cu-guests svg {
+  width: 12px;
+  height: 12px;
+}
+.o-cu-acts {
+  grid-area: acts;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+/* Take notes and the call link show on hover or focus. With no hover
+   (touch), a row shows what a desktop shows without it (Start now, Open
+   notes); a row with a prep opens it, the rest have ⋯. */
+.o-cu-acts .o-cu-more {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .o-cu-ev .o-cu-reveal {
+    display: none;
+  }
+  .o-cu-acts .o-cu-more {
+    display: inline-flex;
+  }
+  .o-cu-ev {
+    position: relative;
+  }
+  .o-cu-name a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .o-cu-acts,
+  .o-cu-prep {
+    position: relative;
+    z-index: 1;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .o-cu-ev .o-cu-reveal {
+    opacity: 0;
+    transition: opacity 100ms;
+  }
+  .o-cu-ev:hover .o-cu-reveal,
+  .o-cu-ev:focus-within .o-cu-reveal {
+    opacity: 1;
+  }
+}
+/* Phones: the date heads the day, and each meeting's time sits over its name. */
+@media (max-width: 640px) {
+  .o-cu-day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .o-cu-date {
+    align-items: baseline;
+    padding-top: 4px;
+  }
+  .o-cu-dnum {
+    min-width: 0;
+    font-size: var(--o-t-lg);
+    line-height: 20px;
+  }
+  .o-cu-dname {
+    flex-direction: row;
+    gap: 6px;
+    font-size: var(--o-t-sm);
+    line-height: 20px;
+  }
+  /* The time and guests on one line, the name (up to two lines) under it,
+     then the prep's state, if any: on one line with the time it pushed the
+     buttons past the panel. */
+  .o-cu-ev {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time guests . acts"
+      "name name name acts"
+      "prep prep prep acts";
+    gap: 0 8px;
+    padding: 8px 0;
+  }
+  .o-cu-name,
+  .o-cu-prep {
+    margin-top: 2px;
+  }
+  .o-cu-prep {
+    justify-self: start;
+  }
+  .o-cu-time {
+    font-size: var(--o-t-xs);
+    line-height: 16px;
+  }
+  .o-cu-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* ═══════════════ Notes lists ═══════════════ */
+/* The section body already draws the line above the header. */
+.o-notes .o-thead {
+  box-shadow: inset 0 -1px 0 var(--o-line);
+}
+.o-mt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.o-mt-link {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink);
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+.o-mt-team {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--o-ink-3);
+}
+/* Whose a note is (when it isn't yours) and how far it got, after the
+   title; under it on a phone. */
+.o-mt-sub {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 45%;
+}
+.o-mt-by {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Not done yet: a dot and a word, never a pill. */
+.o-mt-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+}
+.o-mt-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--o-ink-3);
+}
+.o-mt-recording::before {
+  background: var(--o-bad);
+}
+.o-mt-failed {
+  color: var(--o-bad);
+}
+.o-mt-failed::before {
+  background: var(--o-bad);
+}
+.o-mt-muted {
+  color: var(--o-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+/* Phones: the title keeps its line, and a status goes under it. */
+@media (max-width: 640px) {
+  .o-mt {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+    gap: 0 8px;
+  }
+  .o-mt-link {
+    line-height: 20px;
+  }
+  .o-mt-sub {
+    grid-column: 1 / -1;
+    max-width: none;
+    line-height: 16px;
+  }
+}
+/* A row's ⋯ fades in on hover; with no hover (touch) it always shows. */
+@media (hover: none), (pointer: coarse) {
+  .o-cell.o-act .o-btn {
+    opacity: 1;
+  }
+}
+
+/* ═══════════════ Templates ═══════════════ */
+/* The name, then its markers 8px after it, as inline marks sit elsewhere. */
+.o-tpl-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.o-tpl-name > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-tpl-name .o-ws-tag {
+  flex: none;
+}
+
+/* ═══════════════ Folders ═══════════════ */
+/* The folder's notes template, in the Notes panel's head. */
+.o-folder-tpl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--o-ink-2);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .o-area-workspace .o-notes .o-ws-sec-head {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+}
+
+/* Add notes: a search field over a well of notes, as OpenSEO's pick lists. */
+.o-addlist {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--o-r-ctl);
+  background: var(--o-well);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+}
+.o-addlist-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--o-r-sm);
+}
+.o-addlist-row:hover {
+  background: var(--o-hover);
+}
+.o-addlist-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.o-addlist-name,
+.o-addlist-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.o-addlist-name {
+  font-weight: 500;
+}
+.o-addlist-meta {
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+  line-height: 16px;
+}
+.o-addlist-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+}
+.o-addlist-done svg {
+  width: 14px;
+  height: 14px;
+  color: var(--o-good);
+}
+.o-addlist-empty {
+  padding: 24px 10px;
+  color: var(--o-ink-2);
+  text-align: center;
+}
+
+/* ═══════════════ A meeting ═══════════════ */
+/* The title, editable by its owner, in the trail head's title slot. */
+.o-mtg-title {
+  width: 100%;
+  min-width: 0;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--o-r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-overflow: ellipsis;
+  outline: none;
+}
+.o-mtg-title:hover {
+  background: var(--o-hover);
+}
+.o-mtg-title:focus-visible,
+.o-mtg-title:focus {
+  background: var(--o-field);
+  box-shadow:
+    inset 0 0 0 1px var(--o-focus),
+    0 0 0 3px var(--o-accent-tint);
+}
+/* The title takes the row's room, and the field is as wide as its words
+   (where the browser can size a field to its content). Optic caps a trail's
+   title at 70% so a long trail can shorten; Scribe's trail is one short word,
+   so the title keeps the rest of the row and never squeezes the crumb. */
+.o-area-workspace .o-trail-head h1:has(.o-mtg-title) {
+  display: block;
+  flex: 1 1 0%;
+  max-width: none;
+  overflow: visible;
+}
+@supports (field-sizing: content) {
+  .o-mtg-title {
+    width: auto;
+    max-width: 100%;
+    min-width: 6ch;
+    field-sizing: content;
+  }
+}
+.o-mtg-by {
+  color: var(--o-ink-2);
+  white-space: nowrap;
+}
+
+/* What to show, then the meeting's facts as chips. Flush with the panels'
+   outer edge, like the head above it, as OpenSEO's view tabs are (#1471). */
+.o-mtg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o-mtg-bar .o-seg {
+  margin-right: 4px;
+}
+.o-mtg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: var(--o-h-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--o-r-sm);
+  background: var(--o-raised);
+  box-shadow:
+    inset 0 1px 0 var(--o-edge-hi),
+    inset 0 0 0 1px var(--o-line-2);
+  color: var(--o-ink);
+  font: inherit;
+  font-size: var(--o-t-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+button.o-mtg-chip {
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+button.o-mtg-chip:hover,
+button.o-mtg-chip[data-popup-open] {
+  background: var(--o-raised-hover);
+}
+button.o-mtg-chip:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 1px;
+}
+.o-mtg-chip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--o-ink-3);
+}
+.o-mtg-chip .o-mtg-chip-gap {
+  margin-left: 4px;
+}
+.o-mtg-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o-mtg-chip-role {
+  flex: none;
+  margin-right: -2px;
+  color: var(--o-ink-3);
+}
+
+/* The notes or the transcript, at a reading width; the page's head ends on
+   the same edge, so its actions sit over the document. */
+.o-area-workspace.o-ws-reading {
+  --ws-col: 800px;
+}
+/* The notes or the transcript, at a reading width. */
+.o-mtg-doc {
+  max-width: 800px;
+  padding: var(--o-pad) var(--o-pad) 28px;
+}
+.o-mtg-doc > .o-msg {
+  margin: calc(-1 * var(--o-pad)) calc(-1 * var(--o-pad)) -28px;
+}
+.o-area-workspace .o-mtg-doc > .o-ws-note {
+  margin: 0 0 20px;
+}
+
+/* Popovers on the meeting page: guests, sharing. */
+.o-mtg-guests {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.o-mtg-guests li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.o-mtg-guests span {
+  color: var(--o-ink-2);
+}
+.o-share.o-share {
+  gap: 0;
+  padding: 0;
+}
+.o-share-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+.o-share-sec + .o-share-sec {
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+.o-share-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.o-share-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.o-share-label {
+  font-weight: 500;
+}
+.o-share-desc {
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+  line-height: 16px;
+}
+.o-share-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.o-share-link code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px 8px;
+  border-radius: var(--o-r-sm);
+  background: var(--o-well);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+  color: var(--o-ink-2);
+  font-family:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Can't open: the lock leads the status card's title. */
+.o-status-title .o-cant-open-ic {
+  color: var(--o-ink-3);
+}
+
+/* ═══════════════ Notes and transcript text ═══════════════ */
+/* Reading text a step up from the interface's 13px: the 15 of Optic's scale. */
+.o-md,
+.o-tr {
+  font-size: var(--o-t-md);
+  line-height: 24px;
+}
+.o-md > * + * {
+  margin-top: 10px;
+}
+.o-md h3 {
+  font-size: var(--o-t-md);
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.o-md > * + h3 {
+  margin-top: 24px;
+}
+.o-md ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.o-md li {
+  display: flex;
+  gap: 10px;
+}
+.o-md-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 10px 2px 0;
+  border-radius: 50%;
+  background: var(--o-ink-3);
+}
+.o-md li[data-depth] > .o-md-dot {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--o-ink-3);
+}
+/* A task's box: Optic's checkbox face, read-only. */
+.o-md-task {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4px 0 0;
+  border-radius: var(--o-r-xs);
+  box-shadow: inset 0 0 0 1.5px var(--o-box-edge);
+  background: center / 10px 10px no-repeat;
+}
+.o-md-task:checked {
+  background-color: var(--o-accent-line);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2 4.1 7.3 8 2.9' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.o-md strong {
+  font-weight: 600;
+}
+.o-md code {
+  padding: 1px 5px;
+  border-radius: var(--o-r-xs);
+  background: var(--o-fill);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+  font-family:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+.o-md-table {
+  overflow-x: auto;
+  border-radius: var(--o-r-ctl);
+  box-shadow: inset 0 0 0 1px var(--o-line);
+}
+.o-md-table table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--o-t-sm);
+  line-height: 20px;
+}
+.o-md-table th,
+.o-md-table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.o-md-table th {
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.o-md-table tr + tr td,
+.o-md-table tbody tr:first-child td {
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+
+.o-tr-guests {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-sm);
+  line-height: 20px;
+}
+.o-tr-guests svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--o-ink-3);
+}
+.o-tr-guests span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-tr ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.o-tr li {
+  display: flex;
+  gap: 14px;
+}
+.o-tr-time {
+  flex: none;
+  width: 44px;
+  padding-top: 2px;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-variant-numeric: tabular-nums;
+}
+.o-tr-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-tr-who {
+  margin-right: 8px;
+  color: var(--o-ink-2);
+  font-weight: 600;
+}
+.o-tr-empty {
+  color: var(--o-ink-2);
+}
+
+/* ═══════════════ Settings ═══════════════ */
+/* The Mac app's address: the code well and its copy button, at most the
+   width of a field so a long address truncates instead of crowding the text. */
+.o-mac-addr {
+  width: min(320px, 100%);
+}
+
+/* ═══════════════ The public page ═══════════════ */
+/* Outside the app shell: no sidebar, so the column centres, at the meeting
+   page's reading width, under a bar with Scribe's lockup. */
+.o-area-workspace.o-public {
+  --ws-col: 800px;
+}
+.o-public .o-public-bar,
+.o-public .o-ws-top,
+.o-public .o-content {
+  width: 100%;
+  margin-inline: auto;
+}
+/* The lockup and its note sit flush with the panels' outer edges, like the
+   page head under them (OpenSEO #1471). */
+.o-public .o-public-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: var(--ws-col);
+  padding-top: max(20px, env(safe-area-inset-top));
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+}
+.o-public .o-public-tr .o-ws-sec-body {
+  padding-top: 16px;
+  padding-bottom: 24px;
+}
+
+/* ═══════════════ Meeting prep ═══════════════ */
+/* In the meeting page's document panel: reading text at 15px, like the
+   notes, with Optic's notes for the states and small chips for sources. */
+.o-prep,
+.o-prep-body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.o-prep {
+  font-size: var(--o-t-md);
+  line-height: 24px;
+}
+.o-prep-stale {
+  opacity: 0.5;
+}
+.o-prep h3 {
+  font-size: var(--o-t-md);
+  font-weight: 600;
+  line-height: 24px;
+}
+.o-prep-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.o-prep-muted {
+  color: var(--o-ink-2);
+}
+.o-prep-small,
+.o-prep-company {
+  color: var(--o-ink-2);
+  font-size: var(--o-t-sm);
+  line-height: 20px;
+}
+.o-prep-company > span {
+  color: var(--o-ink);
+}
+.o-prep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.o-prep-list li {
+  display: flex;
+  gap: 10px;
+}
+.o-prep-people > li + li {
+  padding-top: 20px;
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+.o-prep-people > li:not(:last-child) {
+  padding-bottom: 20px;
+}
+.o-prep-person {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.o-prep-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.o-prep-name {
+  font-weight: 500;
+}
+.o-prep-name > span {
+  color: var(--o-ink-2);
+  font-weight: 400;
+}
+.o-prep-contact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-sm);
+}
+.o-prep-label {
+  display: block;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-weight: 500;
+  line-height: 16px;
+}
+.o-prep-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.o-prep-date {
+  color: var(--o-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.o-prep-mail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.o-prep-mail > li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.o-prep-srcs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: 1px;
+}
+.o-prep-src {
+  display: inline-block;
+  max-width: 12rem;
+  overflow: hidden;
+  padding: 0 6px;
+  border-radius: var(--o-r-xs);
+  box-shadow: inset 0 0 0 1px var(--o-line-2);
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: 1px;
+  text-decoration: none;
+}
+a.o-prep-src:hover {
+  background: var(--o-hover);
+  color: var(--o-ink);
+}
+a.o-prep-src:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 1px;
+}
+.o-prep code {
+  font-family:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.o-prep-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 16px;
+  box-shadow: inset 0 1px 0 var(--o-line);
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  line-height: 16px;
+}
+.o-prep-none {
+  gap: 12px;
+}
+.o-prep .o-ws-note,
+.o-prep-none .o-ws-note {
+  font-size: var(--o-t-sm);
+  line-height: 20px;
+}
+.o-ws-note > .o-spin {
+  flex: none;
+  margin-top: 2px;
+}
+/* A prep on its way: Optic's ghosts in the shape of the sections. */
+.o-prep-ghosts {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-top: 28px;
+}
+.o-prep-ghosts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.o-prep-ghosts .o-prep-ghost-head {
+  height: 12px;
+}
+/* The prep page's line under the title: what it is, when, who. */
+/* Each part's separator sits in the 20px gap before it, out of the flow. The
+   line clips at its own edge, so the separator before the first part, and
+   before a part that wraps to a new line on a phone, falls outside and is
+   cut: every line starts clean on the edge, and nothing reaches past it. */
+.o-prep-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 4px;
+  clip-path: inset(0);
+}
+.o-prep-when > span {
+  position: relative;
+}
+.o-prep-when > span::before {
+  content: "·";
+  position: absolute;
+  left: -20px;
+  width: 20px;
+  color: var(--o-ink-3);
+  text-align: center;
+}
+.o-prep-when svg {
+  display: inline;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+/* Coming up: the prep's state, after the guests. */
+.o-cu-prep {
+  grid-area: prep;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-xs);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.o-cu-prep:hover {
+  color: var(--o-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.o-cu-prep-ready {
+  color: var(--o-accent-text);
+  font-weight: 500;
+}
+.o-cu-name a {
+  color: inherit;
+  text-decoration: none;
+}
+.o-cu-name a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

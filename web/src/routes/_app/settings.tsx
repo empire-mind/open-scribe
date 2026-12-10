@@ -1,10 +1,14 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { Page, PageTitle } from "@/client/components/Page";
+import { btnClass, CopyButton, Seg } from "@/client/components/optic";
 import { TemplateSelect } from "@/client/components/TemplateSelect";
-import { Button } from "@talk/ui/components/button";
-import { ToggleGroup, ToggleGroupItem } from "@talk/ui/components/toggle-group";
+import {
+  Note,
+  Row,
+  Section,
+  WorkspacePage,
+} from "@/client/components/WorkspacePage";
 import { type ThemePreference, useThemePreference } from "@talk/ui/lib/theme";
 import { getAccount } from "@/serverFunctions/home";
 import { listTemplates, setDefaultTemplate } from "@/serverFunctions/templates";
@@ -21,107 +25,87 @@ export const Route = createFileRoute("/_app/settings")({
   component: Settings,
 });
 
-// The library's pressed color is the dark theme's background; lift it.
-const pressed = "data-pressed:bg-secondary data-pressed:text-foreground";
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
-      <div>
-        <h2 className="font-semibold">{title}</h2>
-        {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 function Settings() {
   const { account, templates } = Route.useLoaderData();
   const router = useRouter();
-  const { themePreference, setThemePreference } = useThemePreference();
   const { calendar } = account;
 
   return (
-    <Page>
-      <PageTitle>Settings</PageTitle>
-
-      <div className="flex flex-col gap-4">
-        <Section title="Account">
-          <p className="text-sm">
-            Signed in as <strong>{account.user.email}</strong> in{" "}
-            {account.user.orgName}.{" "}
-            <a href={account.launcher} className="text-primary hover:underline">
-              Manage it in Every App
-            </a>
-          </p>
-        </Section>
-
-        <Section
-          title="Google Calendar"
-          description="Shows your upcoming meetings, and lets the Mac app remind you to take notes."
+    <WorkspacePage title="Settings">
+      <Section title="Account">
+        <Row
+          label={
+            <>
+              Signed in as <strong>{account.user.email}</strong> in{" "}
+              {account.user.orgName}.
+            </>
+          }
         >
-          {!calendar.available ? (
-            <p className="text-sm text-muted-foreground">
-              Google isn't set up on this workspace's Gateway.
-            </p>
-          ) : calendar.connected ? (
-            <p className="text-sm">Connected.</p>
+          <a className={btnClass("secondary", "sm")} href={account.launcher}>
+            Manage it in Every App
+          </a>
+        </Row>
+      </Section>
+
+      <Section title="Google Calendar">
+        <Row label="Shows your upcoming meetings, and lets the Mac app remind you to take notes.">
+          {!calendar.available ? null : calendar.connected ? (
+            <span className="o-ws-muted">Connected.</span>
           ) : (
-            <Button
-              size="sm"
-              className="self-start"
-              nativeButton={false}
-              render={<a href={calendar.connectUrl} />}
-            >
+            <a className={btnClass("primary", "sm")} href={calendar.connectUrl}>
               {calendar.reconnect ? "Reconnect" : "Connect"} Google Calendar
-            </Button>
+            </a>
           )}
-        </Section>
+        </Row>
+        {calendar.available ? null : (
+          <Note>Google isn't set up on this workspace's Gateway.</Note>
+        )}
+      </Section>
 
-        <Section
-          title="Mac app"
-          description="The Mac app takes the notes: it sits in the menu bar, reminds you when a meeting starts, and transcribes it."
+      <Section
+        title="Mac app"
+        description="The Mac app takes the notes: it sits in the menu bar, reminds you when a meeting starts, and transcribes it."
+      >
+        <Row
+          label="In the Mac app, enter this address and choose Sign in with Every App:"
+          description={
+            <>
+              Can't use that? Paste a Full access personal access token from{" "}
+              <a href={account.tokensUrl} className="o-ws-link">
+                Manage workspace → Tokens
+              </a>{" "}
+              instead.
+            </>
+          }
         >
-          <p className="text-sm">
-            In the Mac app, enter this address and choose Sign in with Every
-            App:
-          </p>
-          <code className="self-start rounded bg-muted px-2 py-1 text-sm">
-            {account.appUrl}
-          </code>
-          <p className="text-xs text-muted-foreground">
-            Can't use that? Paste a Full access personal access token from{" "}
-            <a href={account.tokensUrl} className="underline">
-              Manage workspace → Tokens
-            </a>{" "}
-            instead.
-          </p>
-        </Section>
+          <div className="o-share-link o-mac-addr">
+            <code>{account.appUrl}</code>
+            <CopyButton
+              value={account.appUrl}
+              label="Copy address"
+              iconOnly
+              variant="quiet"
+              successMessage="Address copied."
+            />
+          </div>
+        </Row>
+      </Section>
 
-        <Section
-          title="Notes"
+      <Section title="Notes">
+        <Row
+          label="Default template"
           description={
             <>
               The template new notes are written with, unless the meeting's
               folder has its own.{" "}
-              <Link to="/templates" className="text-primary hover:underline">
+              <Link to="/templates" className="o-ws-link">
                 Edit templates
               </Link>
             </>
           }
         >
           <TemplateSelect
+            className="w-52"
             templates={templates.templates}
             value={templates.defaultTemplateId}
             onChange={async (templateId) => {
@@ -135,30 +119,45 @@ function Settings() {
               }
             }}
           />
-        </Section>
+        </Row>
+      </Section>
 
-        <Section title="Appearance">
-          <ToggleGroup
-            variant="outline"
-            size="sm"
-            value={[themePreference]}
-            onValueChange={(next) => {
-              const picked = next[0] as ThemePreference | undefined;
-              if (picked) setThemePreference(picked);
-            }}
-          >
-            <ToggleGroupItem value="system" className={pressed}>
-              System
-            </ToggleGroupItem>
-            <ToggleGroupItem value="light" className={pressed}>
-              Light
-            </ToggleGroupItem>
-            <ToggleGroupItem value="dark" className={pressed}>
-              Dark
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </Section>
-      </div>
-    </Page>
+      <Section title="Appearance">
+        <Row label="Theme">
+          <ThemeSeg />
+        </Row>
+      </Section>
+    </WorkspacePage>
+  );
+}
+
+const THEME_OPTIONS: {
+  value: ThemePreference;
+  label: string;
+  Icon: typeof SunIcon;
+}[] = [
+  { value: "system", label: "System", Icon: MonitorIcon },
+  { value: "light", label: "Light", Icon: SunIcon },
+  { value: "dark", label: "Dark", Icon: MoonIcon },
+];
+
+/** OpenSEO's theme switch: System, Light, Dark. */
+function ThemeSeg() {
+  const { themePreference, setThemePreference } = useThemePreference();
+  return (
+    <Seg
+      label="Theme"
+      value={themePreference}
+      onChange={setThemePreference}
+      options={THEME_OPTIONS.map(({ value, label, Icon }) => ({
+        value,
+        label: (
+          <span className="o-ws-seg-opt">
+            <Icon aria-hidden />
+            {label}
+          </span>
+        ),
+      }))}
+    />
   );
 }

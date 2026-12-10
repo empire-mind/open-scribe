@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useEffect } from "react";
-import { Button } from "@talk/ui/components/button";
+import { AuthPageCard, AuthPageShell } from "@/client/components/AuthPage";
+import { btnClass } from "@/client/components/optic";
 import { openMacAppLink } from "@/client/lib/mac-app-link";
 
 // Where the Gateway sends the browser after the Mac app's "Connect Google
@@ -17,22 +19,18 @@ function CalendarConnected() {
     window.location.href = openMacAppLink;
   }, []);
   return (
-    <main className="flex h-[100dvh] items-center justify-center px-6">
-      <div className="max-w-sm text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Google Calendar is connected
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Your upcoming meetings are in EveryApp now. You can close this tab.
-        </p>
-        <Button
-          className="mt-6"
-          nativeButton={false}
-          render={<a href={openMacAppLink} />}
+    <AuthPageShell>
+      <AuthPageCard
+        title="Google Calendar is connected"
+        helperText="Your upcoming meetings are in EveryApp now. You can close this tab."
+      >
+        <a
+          href={openMacAppLink}
+          className={cn(btnClass("primary", "lg"), "w-full")}
         >
           Open EveryApp
-        </Button>
-      </div>
-    </main>
+        </a>
+      </AuthPageCard>
+    </AuthPageShell>
   );
 }

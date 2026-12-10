@@ -1,7 +1,17 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { NotePencilIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { AuthPageCard, AuthPageShell } from "@/client/components/AuthPage";
 import { Markdown } from "@/client/components/Markdown";
+import {
+  PageFrame,
+  PageHead,
+  Panel,
+  SectionMessage,
+} from "@/client/components/optic";
 import { Transcript } from "@/client/components/Transcript";
+import { Wordmark } from "@/client/components/Wordmark";
+import { Section } from "@/client/components/WorkspacePage";
 import { getSharedMeeting } from "@/serverFunctions/meetings";
 
 // A public route (everyapp.config.ts): anyone with the link reads it. The
@@ -21,6 +31,7 @@ export const Route = createFileRoute("/s/$token")({
     ],
   }),
   component: Shared,
+  notFoundComponent: LinkGone,
 });
 
 /**
@@ -42,29 +53,52 @@ function When({ iso }: { iso: string }) {
 function Shared() {
   const { shared } = Route.useLoaderData();
   return (
-    <div className="h-full overflow-auto">
-      <main className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-10">
-        <header>
-          <p className="text-sm text-muted-foreground">Shared meeting notes</p>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            {shared.title}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            <When iso={shared.startsAt} />
-          </p>
-        </header>
-        <section className="text-[15px]">
+    <div className="o-area-workspace o-public h-[100dvh]">
+      <PageFrame
+        head={
+          <>
+            <div className="o-public-bar">
+              <div className="o-brand o-brand-sm">
+                <Wordmark />
+              </div>
+              <span>Shared meeting notes</span>
+            </div>
+            <div className="o-ws-top">
+              <PageHead
+                title={shared.title}
+                description={<When iso={shared.startsAt} />}
+              />
+            </div>
+          </>
+        }
+      >
+        <Panel as="article" className="o-mtg-doc">
           {shared.notes ? (
             <Markdown text={shared.notes.markdown} />
           ) : (
-            <p className="text-muted-foreground">No notes yet.</p>
+            <SectionMessage
+              compact
+              icon={NotePencilIcon}
+              title="No notes yet."
+            />
           )}
-        </section>
-        <section className="border-t border-border pt-6">
-          <h2 className="mb-3 font-semibold">Transcript</h2>
+        </Panel>
+        <Section title="Transcript" className="o-public-tr">
           <Transcript segments={shared.segments} speakers={shared.speakers} />
-        </section>
-      </main>
+        </Section>
+      </PageFrame>
     </div>
+  );
+}
+
+/** A link that was turned off, or a meeting that was deleted. */
+function LinkGone() {
+  return (
+    <AuthPageShell>
+      <AuthPageCard
+        title="This link doesn't work"
+        helperText="Whoever shared it may have turned it off, or deleted the meeting."
+      />
+    </AuthPageShell>
   );
 }

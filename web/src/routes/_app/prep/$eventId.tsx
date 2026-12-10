@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { Users, Video } from "lucide-react";
-import { useEffect } from "react";
+import { UsersIcon, VideoCameraIcon } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Page } from "@/client/components/Page";
+import { Btn, btnClass, Panel } from "@/client/components/optic";
 import { PrepView } from "@/client/components/Prep";
+import { StatusCard } from "@/client/components/StatusCard";
+import { WorkspacePage } from "@/client/components/WorkspacePage";
 import { takeNotesLink } from "@/client/lib/mac-app-link";
-import { Button } from "@talk/ui/components/button";
 import { dayLabel, timeOfDay } from "@talk/ui/lib/dates";
 import { getEventPrep, redoEventPrep } from "@/serverFunctions/prep";
 
@@ -62,79 +63,73 @@ function PrepPage() {
   const guests = event?.attendees.filter((guest) => !guest.self).length;
 
   return (
-    <Page>
-      <header className="flex flex-col gap-2">
-        <span className="text-sm text-muted-foreground">Meeting prep</span>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {event?.title ?? prep.title}
-        </h1>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+    <WorkspacePage
+      reading
+      parent={
+        <Link to="/" className="o-crumb-link">
+          Meetings
+        </Link>
+      }
+      title={event?.title ?? prep.title}
+      description={
+        <span className="o-prep-when">
+          <span>Meeting prep</span>
+          <span>
+            {dayLabel(new Date(start))}, {timeOfDay(start)}
+            {event && ` – ${timeOfDay(event.end)}`}
+          </span>
+          {guests ? (
             <span>
-              {dayLabel(new Date(start))}, {timeOfDay(start)}
-              {event && ` – ${timeOfDay(event.end)}`}
+              <UsersIcon aria-hidden />
+              {guests} {guests === 1 ? "guest" : "guests"}
             </span>
-            {guests ? (
-              <span className="inline-flex items-center gap-1">
-                · <Users className="size-3.5" />
-                {guests} {guests === 1 ? "guest" : "guests"}
-              </span>
-            ) : null}
-          </p>
-          <div className="flex items-center gap-2">
-            {event?.conferenceUrl && !ended && (
-              <Button
-                variant="ghost"
-                size="sm"
-                nativeButton={false}
-                render={
-                  <a
-                    href={event.conferenceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  />
-                }
+          ) : null}
+        </span>
+      }
+      actions={
+        <>
+          {event?.conferenceUrl && !ended && (
+            <a
+              href={event.conferenceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={btnClass("quiet")}
+            >
+              <VideoCameraIcon aria-hidden />
+              Join
+            </a>
+          )}
+          {meetingId ? (
+            <Link
+              to="/meetings/$id"
+              params={{ id: meetingId }}
+              className={btnClass("secondary")}
+            >
+              Open notes
+            </Link>
+          ) : (
+            event &&
+            !ended && (
+              <a
+                href={takeNotesLink({
+                  id: event.id,
+                  title: event.title,
+                  start: event.start,
+                  join: soon && Boolean(event.conferenceUrl),
+                })}
+                className={btnClass(soon ? "primary" : "secondary")}
               >
-                <Video />
-                Join
-              </Button>
-            )}
-            {meetingId ? (
-              <Button
-                variant="outline"
-                size="sm"
-                nativeButton={false}
-                render={<Link to="/meetings/$id" params={{ id: meetingId }} />}
-              >
-                Open notes
-              </Button>
-            ) : (
-              event &&
-              !ended && (
-                <Button
-                  variant={soon ? "default" : "outline"}
-                  size="sm"
-                  nativeButton={false}
-                  render={
-                    <a
-                      href={takeNotesLink({
-                        id: event.id,
-                        title: event.title,
-                        start: event.start,
-                        join: soon && Boolean(event.conferenceUrl),
-                      })}
-                    />
-                  }
-                >
-                  {soon ? "Start now" : "Take notes"}
-                </Button>
-              )
-            )}
-          </div>
-        </div>
-      </header>
-      <PrepView prep={prep} onRedo={ended ? undefined : redo} />
-    </Page>
+                {soon ? "Start now" : "Take notes"}
+              </a>
+            )
+          )}
+        </>
+      }
+    >
+      <Panel as="article" className="o-mtg-doc">
+        <PrepView prep={prep} onRedo={ended ? undefined : redo} />
+      </Panel>
+    </WorkspacePage>
   );
 }
 
@@ -146,63 +141,64 @@ type Refusal = Exclude<
 /** No prep to show: the event isn't there, has nobody else, or Google isn't connected. */
 function CantPrepare({ answer }: { answer: Refusal }) {
   const router = useRouter();
-  const [title, body, action] =
+  const [retrying, setRetrying] = useState(false);
+  const home = (variant: "primary" | "quiet") => (
+    <Link to="/" className={btnClass(variant)}>
+      Go to your notes
+    </Link>
+  );
+  const [title, body, actions] =
     answer.error === "not_connected"
       ? [
           "Connect Google Calendar",
           "A prep is made from your calendar's guests and your mail with them. Connect Google, and open this page again.",
-          answer.connectUrl && (
-            <Button
-              size="sm"
-              nativeButton={false}
-              render={<a href={answer.connectUrl} />}
-            >
-              Connect Google
-            </Button>
-          ),
+          <>
+            {home("quiet")}
+            {answer.connectUrl && (
+              <a href={answer.connectUrl} className={btnClass("primary")}>
+                Connect Google
+              </a>
+            )}
+          </>,
         ]
       : answer.error === "no_guests"
         ? [
             "Nobody else is coming",
             "This event has no other guests, so there's nobody to prepare for.",
-            null,
+            home("primary"),
           ]
         : answer.error === "google_error"
           ? [
               "Couldn't reach Google Calendar",
               "The event couldn't be read. Your notes aren't affected.",
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.invalidate()}
-              >
-                Try again
-              </Button>,
+              <>
+                {home("quiet")}
+                <Btn
+                  variant="secondary"
+                  pending={retrying}
+                  onClick={async () => {
+                    setRetrying(true);
+                    try {
+                      await router.invalidate();
+                    } finally {
+                      setRetrying(false);
+                    }
+                  }}
+                >
+                  Try again
+                </Btn>
+              </>,
             ]
           : [
               "This meeting isn't on your calendar",
               "It was deleted, or it's on someone else's calendar.",
-              null,
+              home("primary"),
             ];
   return (
-    <Page>
-      <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {title}
-        </h1>
-        <p className="max-w-xl leading-relaxed text-muted-foreground">{body}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {action}
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/" />}
-          >
-            Go to your notes
-          </Button>
-        </div>
-      </div>
-    </Page>
+    <div className="flex min-h-full items-center justify-center p-4">
+      <StatusCard title={title} actions={actions}>
+        {body}
+      </StatusCard>
+    </div>
   );
 }

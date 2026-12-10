@@ -9,4 +9,5 @@ An EveryApp app: a private web app on the person's Cloudflare account, behind th
 - Every query is scoped: by `user.id`, or by the organization for rows the team shares, as `src/server/access.ts` does (`meetingVisibleTo`, `meetingOwnedBy`).
 - `pnpm dev` to try it, `pnpm test` and `pnpm types:check` before a pull request, `pnpm run deploy` to ship. Never `cf deploy` or `wrangler deploy`.
 - When identity, public routes, tools, secrets or queries change, review the diff against `.agents/skills/everyapp/security-review.md` (`/security-review` in Claude Code).
+- Build app screens from Optic (`src/client/components/optic/README.md`: its rules, components and states). Before calling a screen done, run `node .agents/skills/design-pass/scripts/check.mjs` on it with the dev server up.
 - Every agent page: https://everyapp.com/llms.txt.

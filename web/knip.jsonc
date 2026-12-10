@@ -8,7 +8,12 @@
     // The /api/v1 response types, for clients (the desktop app) to mirror.
     "src/api/contract.ts",
   ],
-  "project": ["**/*.{ts,tsx}", "!src/routeTree.gen.ts"],
+  "project": ["**/*.{ts,tsx}", "!src/routeTree.gen.ts", "!.agents/**"],
+  // Optic's files are OpenSEO's as they are (README.md there has the SHA), so
+  // they keep exports Scribe doesn't use yet; index.ts says what Scribe uses.
+  "ignoreIssues": {
+    "src/client/components/optic/!(index).{ts,tsx}": ["exports", "types"],
+  },
   "ignoreDependencies": [
     // `cloudflare:workers` is the runtime's module, not the `cloudflare` package.
     "cloudflare",
@@ -19,5 +24,7 @@
     // Imported by app.css; shadcn is also the component CLI.
     "tw-animate-css",
     "shadcn",
+    // The design-pass skill's scripts (.agents/skills/design-pass) drive it.
+    "@playwright/test",
   ],
 }

@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { UsersIcon } from "@phosphor-icons/react";
 import type { Segment, SpeakerLabels } from "@/api/contract";
 
 function clock(ms: number): string {
@@ -20,25 +20,23 @@ export function Transcript({
   speakers: SpeakerLabels;
 }) {
   if (segments.length === 0) {
-    return <p className="text-muted-foreground">Nothing transcribed yet.</p>;
+    return <p className="o-tr-empty">Nothing transcribed yet.</p>;
   }
   return (
-    <>
+    <div className="o-tr">
       {speakers.guests && (
-        <p className="mb-4 flex items-start gap-1.5 text-sm text-muted-foreground">
-          <Users className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 break-words">{speakers.guests}</span>
+        <p className="o-tr-guests">
+          <UsersIcon aria-hidden />
+          <span>{speakers.guests}</span>
         </p>
       )}
-      <ol className="space-y-3">
+      <ol>
         {segments.map((segment) => (
-          <li key={segment.seq} className="flex gap-3">
-            <span className="w-12 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground">
-              {clock(segment.startedMs)}
-            </span>
-            <span className="leading-relaxed">
+          <li key={segment.seq}>
+            <span className="o-tr-time">{clock(segment.startedMs)}</span>
+            <span className="o-tr-text">
               {segment.speaker && (
-                <span className="mr-1.5 font-medium text-muted-foreground">
+                <span className="o-tr-who">
                   {segment.speaker === "me" ? speakers.me : speakers.them}
                 </span>
               )}
@@ -47,6 +45,6 @@ export function Transcript({
           </li>
         ))}
       </ol>
-    </>
+    </div>
   );
 }

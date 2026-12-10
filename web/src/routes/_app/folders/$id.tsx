@@ -4,39 +4,27 @@ import {
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { FolderOpen, MoreHorizontal, Plus, X } from "lucide-react";
+import { DotsThreeIcon, FolderOpenIcon, PlusIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AddNotesDialog } from "@/client/components/AddNotesDialog";
 import { FolderNameDialog } from "@/client/components/FolderNameDialog";
 import { MeetingList } from "@/client/components/MeetingList";
-import { Page, PageTitle } from "@/client/components/Page";
-import { TemplateSelect } from "@/client/components/TemplateSelect";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@talk/ui/components/alert-dialog";
-import { Button } from "@talk/ui/components/button";
+  Btn,
+  btnClass,
+  ConfirmAction,
+  SectionMessage,
+} from "@/client/components/optic";
+import { TemplateSelect } from "@/client/components/TemplateSelect";
+import { Section, WorkspacePage } from "@/client/components/WorkspacePage";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@talk/ui/components/dropdown-menu";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@talk/ui/components/empty";
 import {
   deleteFolder,
   getFolder,
@@ -68,6 +56,7 @@ function FolderPage() {
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
 
   async function run(work: () => Promise<unknown>, failed: string) {
@@ -85,159 +74,178 @@ function FolderPage() {
     ? templates.templates.filter((template) => template.visibility === "team")
     : templates.templates;
   return (
-    <Page>
-      <PageTitle
-        description={
-          team
-            ? "Team folder: everyone on the team sees it and the notes in it."
-            : "Private folder: only you see it."
-        }
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-              <Plus />
-              Add notes
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Folder actions"
-                  />
-                }
+    <WorkspacePage
+      title={folder.name}
+      description={
+        team
+          ? "Team folder: everyone on the team sees it and the notes in it."
+          : "Private folder: only you see it."
+      }
+      actions={
+        <>
+          <Btn
+            variant="primary"
+            icon={<PlusIcon aria-hidden />}
+            onClick={() => setAdding(true)}
+          >
+            Add notes
+          </Btn>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="Folder actions"
+              className={cn(btnClass("quiet"), "o-icon-btn")}
+            >
+              <DotsThreeIcon aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-40">
+              <DropdownMenuItem onClick={() => setRenaming(true)}>
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setDeleting(true)}
               >
-                <MoreHorizontal />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-40">
-                <DropdownMenuItem onClick={() => setRenaming(true)}>
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setDeleting(true)}
-                >
-                  Delete folder
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        }
-      >
-        {folder.name}
-      </PageTitle>
-
-      <div className="-mt-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>Notes template</span>
-        <TemplateSelect
-          templates={choices}
-          value={
-            choices.some((template) => template.id === folder.defaultTemplateId)
-              ? folder.defaultTemplateId
-              : null
-          }
-          autoLabel="Each person's default"
-          onChange={(templateId) =>
-            run(
-              () =>
-                updateFolder({
-                  data: {
-                    id: folder.id,
-                    change: { defaultTemplateId: templateId },
-                  },
-                }),
-              "Couldn't set the template.",
-            )
-          }
-        />
-      </div>
-
-      {meetings.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <FolderOpen />
-            </EmptyMedia>
-            <EmptyTitle>No notes here yet</EmptyTitle>
-            <EmptyDescription>
-              Add meetings to this folder to keep them together
-              {team ? " and share them with the team" : ""}.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={() => setAdding(true)}>Add notes</Button>
-          </EmptyContent>
-        </Empty>
-      ) : (
-        <MeetingList
-          meetings={meetings}
-          action={(meeting) => (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove ${meeting.title} from this folder`}
-              title="Remove from folder"
-              onClick={() =>
+                Delete folder
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      }
+    >
+      <Section
+        title="Notes"
+        count={meetings.length || undefined}
+        flush
+        className="o-notes"
+        actions={
+          <label className="o-folder-tpl">
+            <span>Notes template</span>
+            <TemplateSelect
+              templates={choices}
+              value={
+                choices.some(
+                  (template) => template.id === folder.defaultTemplateId,
+                )
+                  ? folder.defaultTemplateId
+                  : null
+              }
+              autoLabel="Each person's default"
+              className="w-52"
+              onChange={(templateId) =>
                 run(
                   () =>
-                    removeFromFolder({
-                      data: { folderId: folder.id, meetingId: meeting.id },
+                    updateFolder({
+                      data: {
+                        id: folder.id,
+                        change: { defaultTemplateId: templateId },
+                      },
                     }),
-                  "Couldn't remove it.",
+                  "Couldn't set the template.",
                 )
               }
-            >
-              <X />
-            </Button>
-          )}
-        />
-      )}
+            />
+          </label>
+        }
+      >
+        {meetings.length === 0 ? (
+          <SectionMessage
+            compact
+            icon={FolderOpenIcon}
+            title="No notes here yet"
+          >
+            Add meetings to this folder to keep them together
+            {team ? " and share them with the team" : ""}.
+          </SectionMessage>
+        ) : (
+          <MeetingList
+            label={folder.name}
+            meetings={meetings}
+            actions={(meeting) => (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`${meeting.title} actions`}
+                  className={cn(btnClass("quiet", "sm"), "o-icon-btn")}
+                >
+                  <DotsThreeIcon aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-max min-w-44 max-w-80"
+                >
+                  <DropdownMenuItem
+                    disabled={removing}
+                    onClick={async () => {
+                      setRemoving(true);
+                      try {
+                        await run(
+                          () =>
+                            removeFromFolder({
+                              data: {
+                                folderId: folder.id,
+                                meetingId: meeting.id,
+                              },
+                            }),
+                          "Couldn't remove it.",
+                        );
+                      } finally {
+                        setRemoving(false);
+                      }
+                    }}
+                  >
+                    Remove from {folder.name}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          />
+        )}
+      </Section>
 
-      <AddNotesDialog
-        open={adding}
-        onOpenChange={setAdding}
-        folder={folder}
-        inFolder={new Set(meetings.map((meeting) => meeting.id))}
-        onAdded={() => router.invalidate()}
-      />
-      <FolderNameDialog
-        open={renaming}
-        onOpenChange={setRenaming}
-        title="Rename folder"
-        submitLabel="Rename"
-        initialName={folder.name}
-        onSubmit={async (name) => {
-          await run(
-            () => updateFolder({ data: { id: folder.id, change: { name } } }),
-            "Couldn't rename the folder.",
-          );
-          setRenaming(false);
-        }}
-      />
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{folder.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The notes in it stay, and keep who they're shared with.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={async () => {
-                await deleteFolder({ data: { id: folder.id } });
-                await router.invalidate();
-                await navigate({ to: "/" });
-              }}
-            >
-              Delete folder
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Page>
+      {adding ? (
+        <AddNotesDialog
+          onClose={() => setAdding(false)}
+          folder={folder}
+          inFolder={new Set(meetings.map((meeting) => meeting.id))}
+          onAdded={() => router.invalidate()}
+        />
+      ) : null}
+      {renaming ? (
+        <FolderNameDialog
+          onClose={() => setRenaming(false)}
+          title="Rename folder"
+          submitLabel="Rename"
+          initialName={folder.name}
+          onSubmit={async (name) => {
+            await run(
+              () => updateFolder({ data: { id: folder.id, change: { name } } }),
+              "Couldn't rename the folder.",
+            );
+            setRenaming(false);
+          }}
+        />
+      ) : null}
+      {deleting ? (
+        <ConfirmAction
+          title={`Delete “${folder.name}”?`}
+          confirmLabel="Delete folder"
+          onClose={() => setDeleting(false)}
+          pending={removing}
+          onConfirm={async () => {
+            setRemoving(true);
+            try {
+              await deleteFolder({ data: { id: folder.id } });
+              await router.invalidate();
+              await navigate({ to: "/" });
+            } catch {
+              toast.error("Couldn't delete the folder.");
+              setRemoving(false);
+              setDeleting(false);
+            }
+          }}
+        >
+          The notes in it stay, and keep who they're shared with.
+        </ConfirmAction>
+      ) : null}
+    </WorkspacePage>
   );
 }

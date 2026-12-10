@@ -1,32 +1,22 @@
-import { Check, Search } from "lucide-react";
+import { CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { MeetingRow } from "@/client/components/MeetingList";
 import { ownerLabel } from "@/client/components/MeetingList";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@talk/ui/components/dialog";
-import { Input } from "@talk/ui/components/input";
-import { Spinner } from "@talk/ui/components/spinner";
+import { Btn, GlassDialog } from "@/client/components/optic";
 import { dayLabel } from "@talk/ui/lib/dates";
 import type { Folder } from "@/api/contract";
 import { addToFolder } from "@/serverFunctions/folders";
 import { listMeetings } from "@/serverFunctions/meetings";
 
-/** Pick meetings to file in a folder. */
+/** Pick meetings to file in a folder. Render it only while open. */
 export function AddNotesDialog({
-  open,
-  onOpenChange,
+  onClose,
   folder,
   inFolder,
   onAdded,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   folder: Folder;
   inFolder: Set<string>;
   onAdded: () => void;
@@ -34,17 +24,16 @@ export function AddNotesDialog({
   const [meetings, setMeetings] = useState<MeetingRow[] | null>(null);
   const [query, setQuery] = useState("");
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const [adding, setAdding] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    setAdded(new Set());
     listMeetings({ data: {} }).then(setMeetings, () =>
       toast.error("Couldn't load your notes."),
     );
-  }, [open]);
+  }, []);
 
   async function add(meeting: MeetingRow) {
+    setAdding(meeting.id);
     try {
       const result = await addToFolder({
         data: { folderId: folder.id, meetingId: meeting.id },
@@ -55,6 +44,8 @@ export function AddNotesDialog({
       onAdded();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't add it.");
+    } finally {
+      setAdding(null);
     }
   }
 
@@ -64,71 +55,79 @@ export function AddNotesDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Add notes to {folder.name}</DialogTitle>
-          {folder.space === "team" && (
-            <DialogDescription>
-              Notes you add here are shared with the whole team.
-            </DialogDescription>
-          )}
-        </DialogHeader>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+    <GlassDialog
+      title={`Add notes to ${folder.name}`}
+      description={
+        folder.space === "team"
+          ? "Notes you add here are shared with the whole team."
+          : undefined
+      }
+      closeButton
+      onClose={onClose}
+    >
+      <div className="o-dialog-main">
+        <label className="o-field">
+          <MagnifyingGlassIcon aria-hidden />
+          <input
             autoFocus
-            className="pl-8"
+            type="search"
+            aria-label="Search notes"
             placeholder="Search notes"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-        </div>
-        <div className="-mx-2 max-h-80 overflow-auto">
+        </label>
+        <div className="o-addlist">
           {meetings === null ? (
-            <div className="flex justify-center py-8">
-              <Spinner />
-            </div>
+            <ul aria-busy="true" aria-label="Loading your notes">
+              {[62, 48, 70, 55].map((width) => (
+                <li key={width} className="o-addlist-row">
+                  <span className="o-addlist-text">
+                    <span className="o-ghost" style={{ width: `${width}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
           ) : shown.length === 0 ? (
-            <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-              No notes found.
-            </p>
+            <p className="o-addlist-empty">No notes found.</p>
           ) : (
             <ul>
               {shown.map((meeting) => {
                 const done = inFolder.has(meeting.id) || added.has(meeting.id);
                 return (
-                  <li key={meeting.id}>
-                    <button
-                      type="button"
-                      disabled={done}
-                      onClick={() => add(meeting)}
-                      className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-accent disabled:hover:bg-transparent"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
-                          {meeting.title}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {dayLabel(new Date(meeting.startsAt))} ·{" "}
-                          {ownerLabel(meeting)}
-                        </span>
+                  <li key={meeting.id} className="o-addlist-row">
+                    <span className="o-addlist-text">
+                      <span className="o-addlist-name" title={meeting.title}>
+                        {meeting.title}
                       </span>
-                      {done ? (
-                        <Check className="size-4 text-muted-foreground" />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          Add
-                        </span>
-                      )}
-                    </button>
+                      <span className="o-addlist-meta">
+                        {dayLabel(new Date(meeting.startsAt))} ·{" "}
+                        {ownerLabel(meeting)}
+                      </span>
+                    </span>
+                    {done ? (
+                      <span className="o-addlist-done">
+                        <CheckIcon aria-hidden />
+                        Added
+                      </span>
+                    ) : (
+                      <Btn
+                        size="sm"
+                        variant="quiet"
+                        pending={adding === meeting.id}
+                        aria-label={`Add ${meeting.title}`}
+                        onClick={() => void add(meeting)}
+                      >
+                        Add
+                      </Btn>
+                    )}
                   </li>
                 );
               })}
             </ul>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </GlassDialog>
   );
 }

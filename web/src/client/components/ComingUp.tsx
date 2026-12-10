@@ -1,7 +1,25 @@
-import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Users, Video } from "lucide-react";
+import { Link, useRouter } from "@tanstack/react-router";
+import {
+  CalendarBlankIcon,
+  CalendarCheckIcon,
+  CalendarXIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  DotsThreeIcon,
+  UsersIcon,
+  VideoCameraIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
+import { cn } from "cn";
 import { useState } from "react";
-import { Button } from "@talk/ui/components/button";
+import { Btn, btnClass, SectionMessage } from "@/client/components/optic";
+import { Section } from "@/client/components/WorkspacePage";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@talk/ui/components/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -17,116 +35,157 @@ const DAYS_PER_PAGE = 3;
 /** "Start now" from this long before a meeting until it ends. */
 const SOON_MS = 10 * 60_000;
 
-/** The next few days of the calendar, a page of days at a time. */
-export function ComingUp({ data }: { data: ComingUpData }) {
+function isSoon(event: Event, now = Date.now()) {
   return (
-    <section>
-      <div className="mb-3 flex items-center justify-between">
-        <h1 className="text-3xl font-semibold tracking-tight">Coming up</h1>
-      </div>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <Body data={data} />
-      </div>
-    </section>
+    new Date(event.start).getTime() - now <= SOON_MS &&
+    now < new Date(event.end).getTime()
   );
 }
 
-function Body({ data }: { data: ComingUpData }) {
+/** The next few days of the calendar, a page of days at a time. */
+export function ComingUp({ data }: { data: ComingUpData }) {
+  const [page, setPage] = useState(0);
+  const days =
+    data.state === "ok" ? groupByDay(data.events, (event) => event.start) : [];
+  const pages = Math.ceil(days.length / DAYS_PER_PAGE);
+  // One primary button: Start now on the first meeting about to start.
+  const startNow =
+    data.state === "ok"
+      ? data.events.find((event) => !event.meetingId && isSoon(event))?.id
+      : undefined;
+  return (
+    <Section
+      title="Coming up"
+      flush
+      className="o-cu"
+      actions={
+        pages > 1 ? (
+          <div className="o-cu-pager">
+            <button
+              type="button"
+              className={cn(btnClass("quiet", "sm"), "o-icon-btn")}
+              aria-label="Earlier days"
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+            >
+              <CaretLeftIcon aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={cn(btnClass("quiet", "sm"), "o-icon-btn")}
+              aria-label="Later days"
+              disabled={page >= pages - 1}
+              onClick={() => setPage(page + 1)}
+            >
+              <CaretRightIcon aria-hidden />
+            </button>
+          </div>
+        ) : null
+      }
+    >
+      {data.state === "ok" && days.length > 0 ? (
+        <ol className="o-cu-days">
+          {days
+            .slice(page * DAYS_PER_PAGE, (page + 1) * DAYS_PER_PAGE)
+            .map((day) => (
+              <li key={day.day} className="o-cu-day">
+                <h3 className="o-cu-date">
+                  <span className="o-cu-dnum">{day.date.getDate()}</span>
+                  <span className="o-cu-dname">
+                    {day.date.toLocaleDateString(undefined, { month: "long" })}
+                    <span>
+                      {day.date.toLocaleDateString(undefined, {
+                        weekday: "short",
+                      })}
+                    </span>
+                  </span>
+                </h3>
+                <ul className="o-cu-events">
+                  {day.items.map((event) => (
+                    <EventRow
+                      key={event.id}
+                      event={event}
+                      primary={event.id === startNow}
+                    />
+                  ))}
+                </ul>
+              </li>
+            ))}
+        </ol>
+      ) : (
+        <Message data={data} />
+      )}
+    </Section>
+  );
+}
+
+function Message({ data }: { data: ComingUpData }) {
+  const router = useRouter();
+  const [retrying, setRetrying] = useState(false);
   if (data.state === "unavailable") {
     return (
-      <Message>
-        Google Calendar isn't set up on this workspace. An admin adds Google to
-        the Every App Gateway.
-      </Message>
+      <SectionMessage
+        compact
+        icon={CalendarXIcon}
+        title="Google Calendar isn't set up on this workspace."
+      >
+        An admin adds Google to the Every App Gateway.
+      </SectionMessage>
     );
   }
   if (data.state === "disconnected") {
     return (
-      <Message>
-        <span>
-          {data.allowMail
+      <SectionMessage
+        compact
+        icon={CalendarBlankIcon}
+        title={
+          data.allowMail
             ? "Scribe now reads your mail with a meeting's guests to prepare you for it. Allow it once, and your meetings are back."
-            : "See your upcoming meetings and take notes in one click."}
-        </span>
-        <Button
-          size="sm"
-          nativeButton={false}
-          render={<a href={data.connectUrl} />}
-        >
-          {data.allowMail
-            ? "Allow"
-            : `${data.reconnect ? "Reconnect" : "Connect"} Google Calendar`}
-        </Button>
-      </Message>
+            : "See your upcoming meetings and take notes in one click."
+        }
+        actions={
+          <a href={data.connectUrl} className={btnClass("primary", "sm")}>
+            {data.allowMail
+              ? "Allow"
+              : `${data.reconnect ? "Reconnect" : "Connect"} Google Calendar`}
+          </a>
+        }
+      />
     );
   }
-  if (data.state === "error") return <Message>{data.message}</Message>;
-  return <Days events={data.events} />;
-}
-
-function Message({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
-      {children}
-    </div>
-  );
-}
-
-function Days({ events }: { events: Event[] }) {
-  const [page, setPage] = useState(0);
-  const days = groupByDay(events, (event) => event.start);
-  if (days.length === 0) {
-    return <Message>No meetings in the next two weeks.</Message>;
+  if (data.state === "error") {
+    return (
+      <SectionMessage
+        compact
+        tone="warn"
+        icon={WarningIcon}
+        title={data.message}
+        actions={
+          <Btn
+            size="sm"
+            variant="secondary"
+            pending={retrying}
+            onClick={async () => {
+              setRetrying(true);
+              try {
+                await router.invalidate();
+              } finally {
+                setRetrying(false);
+              }
+            }}
+          >
+            Try again
+          </Btn>
+        }
+      />
+    );
   }
-  const pages = Math.ceil(days.length / DAYS_PER_PAGE);
-  const shown = days.slice(page * DAYS_PER_PAGE, (page + 1) * DAYS_PER_PAGE);
   return (
-    <div className="relative">
-      {pages > 1 && (
-        <div className="absolute right-3 top-3 z-10 flex gap-0.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Earlier days"
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Later days"
-            disabled={page >= pages - 1}
-            onClick={() => setPage(page + 1)}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      )}
-      <ol className="divide-y divide-dashed divide-border">
-        {shown.map((day) => (
-          <li key={day.day} className="flex gap-6 px-5 py-4">
-            <div className="flex w-28 shrink-0 items-start gap-3 pt-1">
-              <span className="text-3xl font-light leading-none tabular-nums">
-                {day.date.getDate()}
-              </span>
-              <span className="text-sm leading-tight">
-                {day.date.toLocaleDateString(undefined, { month: "long" })}
-                <span className="block text-muted-foreground">
-                  {day.date.toLocaleDateString(undefined, { weekday: "short" })}
-                </span>
-              </span>
-            </div>
-            <ul className="flex min-w-0 flex-1 flex-col gap-3 pr-16">
-              {day.items.map((event) => (
-                <EventRow key={event.id} event={event} />
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <SectionMessage
+      compact
+      icon={CalendarCheckIcon}
+      title="No meetings in the next two weeks."
+    />
   );
 }
 
@@ -139,109 +198,141 @@ function PrepState({ event }: { event: Event }) {
     <Link
       to="/prep/$eventId"
       params={{ eventId: event.id }}
-      className={
-        event.prep.status === "ready"
-          ? "font-medium text-primary hover:underline"
-          : "hover:underline"
-      }
+      className={cn(
+        "o-cu-prep",
+        event.prep.status === "ready" && "o-cu-prep-ready",
+      )}
     >
       {event.prep.status === "ready" ? "Prep ready" : "Preparing…"}
     </Link>
   );
 }
 
-function EventRow({ event }: { event: Event }) {
-  const now = Date.now();
-  const start = new Date(event.start).getTime();
-  const end = new Date(event.end).getTime();
-  const live = now >= start && now < end;
-  const soon = start - now <= SOON_MS && now < end;
-  const guests = event.attendees.length;
-  // Anyone else on it: the title opens its prep.
-  const preppable = event.attendees.some((guest) => !guest.self);
+/**
+ * On a touch screen nothing hovers, so the actions a desktop shows on hover
+ * wait behind ⋯ (a meeting with a prep opens it instead: the whole row does).
+ */
+function TouchMore({ event }: { event: Event }) {
   return (
-    <li className="group flex items-center gap-3">
-      <span className="h-9 w-0.5 shrink-0 rounded-full bg-primary/60" />
-      <span className="min-w-0 flex-1">
-        {preppable ? (
-          <Link
-            to="/prep/$eventId"
-            params={{ eventId: event.id }}
-            className="block truncate font-medium hover:underline"
-          >
-            {event.title}
-          </Link>
-        ) : (
-          <span className="block truncate font-medium">{event.title}</span>
-        )}
-        <span className="flex items-center gap-2 text-sm text-muted-foreground">
-          {live && <span className="font-medium text-primary">Now</span>}
-          <span className="tabular-nums">
-            {timeOfDay(event.start)} – {timeOfDay(event.end)}
-          </span>
-          {guests > 1 && (
-            <span className="inline-flex items-center gap-1">
-              <Users className="size-3.5" />
-              {guests}
-            </span>
-          )}
-          {preppable && <PrepState event={event} />}
-        </span>
-      </span>
-      {event.conferenceUrl && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Join the call"
-                nativeButton={false}
-                render={
-                  <a
-                    href={event.conferenceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  />
-                }
-                className="reveal-on-hover"
-              />
-            }
-          >
-            <Video />
-          </TooltipTrigger>
-          <TooltipContent>Join the call</TooltipContent>
-        </Tooltip>
-      )}
-      {event.meetingId ? (
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<Link to="/meetings/$id" params={{ id: event.meetingId }} />}
-        >
-          Open notes
-        </Button>
-      ) : (
-        <Button
-          variant={soon ? "default" : "outline"}
-          size="sm"
-          nativeButton={false}
-          className={soon ? undefined : "reveal-on-hover"}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${event.title} actions`}
+        className={cn(btnClass("quiet", "sm"), "o-icon-btn o-cu-more")}
+      >
+        <DotsThreeIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-max min-w-44">
+        <DropdownMenuItem
           render={
             <a
               href={takeNotesLink({
                 id: event.id,
                 title: event.title,
                 start: event.start,
-                join: soon && Boolean(event.conferenceUrl),
               })}
             />
           }
         >
-          {soon ? "Start now" : "Take notes"}
-        </Button>
-      )}
+          Take notes
+        </DropdownMenuItem>
+        {event.conferenceUrl ? (
+          <DropdownMenuItem
+            render={
+              <a href={event.conferenceUrl} target="_blank" rel="noreferrer" />
+            }
+          >
+            Join the call
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function EventRow({ event, primary }: { event: Event; primary: boolean }) {
+  const now = Date.now();
+  const live =
+    now >= new Date(event.start).getTime() &&
+    now < new Date(event.end).getTime();
+  const soon = isSoon(event, now);
+  const guests = event.attendees.length;
+  // Anyone else on it: the title opens its prep.
+  const preppable = event.attendees.some((guest) => !guest.self);
+  return (
+    <li className="o-cu-ev">
+      <span className="o-cu-time">
+        {live ? <span className="o-cu-now">Now</span> : null}
+        <span>
+          {timeOfDay(event.start)} – {timeOfDay(event.end)}
+        </span>
+      </span>
+      <span className="o-cu-name" title={event.title}>
+        {preppable ? (
+          <Link to="/prep/$eventId" params={{ eventId: event.id }}>
+            {event.title}
+          </Link>
+        ) : (
+          event.title
+        )}
+      </span>
+      {guests > 1 ? (
+        <span className="o-cu-guests" aria-label={`${guests} guests`}>
+          <UsersIcon aria-hidden />
+          {guests}
+        </span>
+      ) : null}
+      {preppable ? <PrepState event={event} /> : null}
+      <span className="o-cu-acts">
+        {event.conferenceUrl ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <a
+                  href={event.conferenceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Join the call"
+                  className={cn(
+                    btnClass("quiet", "sm"),
+                    "o-icon-btn",
+                    !soon && "o-cu-reveal",
+                  )}
+                />
+              }
+            >
+              <VideoCameraIcon aria-hidden />
+            </TooltipTrigger>
+            <TooltipContent>Join the call</TooltipContent>
+          </Tooltip>
+        ) : null}
+        {event.meetingId ? (
+          <Link
+            to="/meetings/$id"
+            params={{ id: event.meetingId }}
+            className={btnClass("secondary", "sm")}
+          >
+            Open notes
+          </Link>
+        ) : (
+          <a
+            href={takeNotesLink({
+              id: event.id,
+              title: event.title,
+              start: event.start,
+              join: soon && Boolean(event.conferenceUrl),
+            })}
+            className={cn(
+              btnClass(primary ? "primary" : "secondary", "sm"),
+              !soon && "o-cu-reveal",
+            )}
+          >
+            {soon ? "Start now" : "Take notes"}
+          </a>
+        )}
+        {!soon && !event.meetingId && !preppable ? (
+          <TouchMore event={event} />
+        ) : null}
+      </span>
     </li>
   );
 }

@@ -1,15 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FileText } from "lucide-react";
+import { NotePencilIcon } from "@phosphor-icons/react";
 import { ComingUp } from "@/client/components/ComingUp";
 import { MeetingList } from "@/client/components/MeetingList";
-import { Page } from "@/client/components/Page";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@talk/ui/components/empty";
+import { SectionMessage } from "@/client/components/optic";
+import { Section, WorkspacePage } from "@/client/components/WorkspacePage";
 import { getComingUp } from "@/serverFunctions/home";
 import { listMeetings } from "@/serverFunctions/meetings";
 
@@ -22,30 +16,29 @@ export const Route = createFileRoute("/_app/")({
     return { comingUp, meetings };
   },
   head: () => ({ meta: [{ title: "Scribe" }] }),
-  component: Home,
+  component: Meetings,
 });
 
-function Home() {
+function Meetings() {
   const { comingUp, meetings } = Route.useLoaderData();
   return (
-    <Page>
+    <WorkspacePage title="Meetings">
       <ComingUp data={comingUp} />
-      {meetings.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <FileText />
-            </EmptyMedia>
-            <EmptyTitle>No notes yet</EmptyTitle>
-            <EmptyDescription>
-              Take notes from the Mac app, or press Start now on a meeting
-              above. They show up here when the meeting ends.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <MeetingList meetings={meetings} />
-      )}
-    </Page>
+      <Section
+        title="Notes"
+        count={meetings.length || undefined}
+        flush
+        className="o-notes"
+      >
+        {meetings.length === 0 ? (
+          <SectionMessage compact icon={NotePencilIcon} title="No notes yet">
+            Take notes from the Mac app, or press Start now on a meeting above.
+            They show up here when the meeting ends.
+          </SectionMessage>
+        ) : (
+          <MeetingList label="Notes" meetings={meetings} />
+        )}
+      </Section>
+    </WorkspacePage>
   );
 }

@@ -1,15 +1,17 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { SidebarSimpleIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
 import { AppSidebar } from "@/client/components/AppSidebar";
-import { NewNoteButton } from "@/client/components/NewNoteButton";
+import { btnClass } from "@/client/components/optic";
 import {
   SidebarInset,
   SidebarProvider,
-  SidebarTrigger,
+  useSidebar,
 } from "@talk/ui/components/sidebar";
 import { listFolders } from "@/serverFunctions/folders";
 import { getAccount } from "@/serverFunctions/home";
 
-/** Every signed-in page: the sidebar, a slim top bar, and the page. */
+/** Every signed-in page: the sidebar, and on phones a top bar, then the page. */
 export const Route = createFileRoute("/_app")({
   // Dates and day groups are the viewer's local time, which the Worker
   // doesn't know: load on the server, render in the browser.
@@ -30,16 +32,36 @@ function AppLayout() {
         orgName={account.user.orgName}
         launcher={account.launcher}
       />
-      <SidebarInset className="min-h-0 overflow-hidden md:!m-0 md:!mt-2 md:!rounded-none md:!rounded-tl-lg md:border-l md:border-t md:border-sidebar-border md:!shadow-none">
-        <div className="flex shrink-0 items-center gap-1 px-3 py-2">
-          <SidebarTrigger aria-label="Toggle sidebar" className="md:hidden" />
-          <div className="flex-1" />
-          <NewNoteButton />
-        </div>
+      {/* On desktop the page is a rounded canvas inset from the sidebar's
+          ground (OpenSEO's AppShell); on phones it fills the screen. */}
+      <SidebarInset className="o-canvas min-h-0 overflow-hidden">
+        <MobileTopBar />
         <div className="min-h-0 flex-1 overflow-auto">
           <Outlet />
         </div>
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+/** OpenSEO's phone bar (src/client/layout/AppShell.tsx): the drawer and the name. */
+function MobileTopBar() {
+  const { toggleSidebar } = useSidebar();
+  return (
+    // An installed iOS web app draws under the status bar, so the bar pads
+    // itself below it.
+    <div className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2 pt-[calc(env(safe-area-inset-top)+--spacing(1.5))] pb-1.5 md:hidden">
+      <button
+        type="button"
+        aria-label="Toggle sidebar"
+        className={cn(btnClass("quiet", "sm"), "o-icon-btn")}
+        onClick={toggleSidebar}
+      >
+        <SidebarSimpleIcon aria-hidden />
+      </button>
+      <Link to="/" className="ml-1 font-semibold text-foreground">
+        Scribe
+      </Link>
+    </div>
   );
 }

@@ -10,19 +10,29 @@ function inline(text: string): ReactNode[] {
         return <strong key={i}>{part.slice(2, -2)}</strong>;
       }
       if (part.startsWith("`") && part.endsWith("`")) {
-        return (
-          <code key={i} className="rounded bg-muted px-1 text-[0.9em]">
-            {part.slice(1, -1)}
-          </code>
-        );
+        return <code key={i}>{part.slice(1, -1)}</code>;
       }
       return part.replace(/^_(.*)_$/, "$1");
     });
 }
 
+/** The cells of a `| a | b |` row. */
+function cells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+
 /**
  * The notes are Markdown with headings, bullets (nested by indent, with
- * task boxes) and paragraphs; that is all this renders.
+ * task boxes), tables and paragraphs; that is all this renders. A table is a
+ * header row, a `|---|` rule, then rows.
  */
 export function Markdown({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
@@ -30,28 +40,21 @@ export function Markdown({ text }: { text: string }) {
   const flush = () => {
     if (!bullets.length) return;
     blocks.push(
-      <ul key={blocks.length} className="space-y-1.5">
+      <ul key={blocks.length}>
         {bullets.map((bullet, i) => (
           <li
             key={i}
-            className="flex gap-2.5"
+            data-depth={bullet.depth || undefined}
             style={{ paddingLeft: `${bullet.depth * 1.5}rem` }}
           >
             {bullet.done === null ? (
-              <span
-                aria-hidden
-                className={
-                  bullet.depth
-                    ? "mt-2.5 size-1.5 shrink-0 rounded-full border border-muted-foreground"
-                    : "mt-2.5 size-1.5 shrink-0 rounded-full bg-muted-foreground"
-                }
-              />
+              <span aria-hidden className="o-md-dot" />
             ) : (
               <input
                 type="checkbox"
                 checked={bullet.done}
                 readOnly
-                className="mt-1.5 size-3.5 shrink-0 accent-primary"
+                className="o-md-task"
               />
             )}
             <span>{inline(bullet.text)}</span>
@@ -61,8 +64,43 @@ export function Markdown({ text }: { text: string }) {
     );
     bullets = [];
   };
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd();
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trimEnd();
+    if (TABLE_ROW.test(line) && TABLE_RULE.test(lines[i + 1] ?? "")) {
+      flush();
+      const head = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && TABLE_ROW.test(lines[i]!)) {
+        rows.push(cells(lines[i]!));
+        i++;
+      }
+      i--;
+      blocks.push(
+        <div key={blocks.length} className="o-md-table">
+          <table>
+            <thead>
+              <tr>
+                {head.map((cell, c) => (
+                  <th key={c}>{inline(cell)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={r}>
+                  {head.map((_, c) => (
+                    <td key={c}>{inline(row[c] ?? "")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
     const bullet = /^(\s*)(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
     if (bullet) {
       const task = /^\[( |x)\]\s*(.*)$/i.exec(bullet[2]!);
@@ -77,18 +115,11 @@ export function Markdown({ text }: { text: string }) {
     if (!line.trim()) continue;
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
-      blocks.push(
-        <h3
-          key={blocks.length}
-          className="pt-4 text-base font-semibold first:pt-0"
-        >
-          {inline(heading[2]!)}
-        </h3>,
-      );
+      blocks.push(<h3 key={blocks.length}>{inline(heading[2]!)}</h3>);
     } else {
       blocks.push(<p key={blocks.length}>{inline(line)}</p>);
     }
   }
   flush();
-  return <div className="space-y-2.5 leading-relaxed">{blocks}</div>;
+  return <div className="o-md">{blocks}</div>;
 }

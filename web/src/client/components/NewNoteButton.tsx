@@ -1,24 +1,23 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
 import { toast } from "sonner";
-import { Button } from "@talk/ui/components/button";
+import { btnClass } from "@/client/components/optic";
 import { takeNotesLink } from "@/client/lib/mac-app-link";
 
-/** Starts notes now in the Mac app. */
+/** Starts notes now in the Mac app. In the sidebar, under Scribe's name. */
 export function NewNoteButton() {
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      nativeButton={false}
-      render={<a href={takeNotesLink()} />}
+    <a
+      href={takeNotesLink()}
+      className={cn(btnClass("secondary", "sm"), "o-new-note")}
       onClick={() =>
         toast("Opening the Mac app…", {
           description: "Nothing happened? Set up the Mac app in Settings.",
         })
       }
     >
-      <Plus />
+      <PlusIcon aria-hidden />
       New note
-    </Button>
+    </a>
   );
 }
