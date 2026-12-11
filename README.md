@@ -1,5 +1,9 @@
 # OpenScribe
 
+This is the [EmpireMind source fork](https://github.com/empire-mind/open-scribe) of
+[every-app/open-scribe](https://github.com/every-app/open-scribe). See the
+[source maintenance and release policy](docs/maintainers/empiremind-source.md).
+
 Open-source AI meeting notes for [Every App](https://everyapp.com). In the product it's called **Scribe**.
 
 Every App for Mac reminds you when a meeting starts, records it (system audio plus the microphone) and transcribes it live with OpenAI. This app, which runs on your own Every App Gateway, turns the transcript into notes with a template you pick, and keeps them in private and team folders. Notes are private by default, can be shared with the workspace, or published with a revocable link. Audio is never stored.

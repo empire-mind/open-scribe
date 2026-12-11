@@ -3,71 +3,84 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ["**"]
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A newer push to a PR replaces its older run; pushes to main all run in full (one per merge),
-  # so main always has a complete result for every commit.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      web: ${{ steps.f.outputs.web }}
-      ui: ${{ steps.f.outputs.ui }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: f
-        with:
-          filters: |
-            # web depends on packages/ui (a file: dependency, its own lockfile).
-            web: ['web/**', 'packages/ui/**', '.github/workflows/ci.yml']
-            ui: ['packages/**', 'pnpm-workspace.yaml', 'package.json', 'pnpm-lock.yaml', '.github/workflows/ci.yml']
-
   web:
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    name: Scribe web checks
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      NODE_OPTIONS: --max-old-space-size=4096
     defaults:
       run:
+        shell: bash
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v4
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm types:check
-      - run: pnpm test
-      - run: pnpm knip
-      - run: pnpm format:check
+          node-version: "24.22.2"
+      - name: Isolate account configuration
+        run: echo "XDG_CONFIG_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
 
-  # packages/ui on its own (web/ checks it through its own build too). The Mac app that also
-  # used it moved to every-app/every-app (apps/desktop).
+      - name: Enable the pinned pnpm version
+        run: |
+          corepack enable
+          pnpm --version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check types
+        run: pnpm types:check
+      - name: Run tests
+        run: pnpm test
+      - name: Check unused code
+        run: pnpm knip
+      - name: Check formatting
+        run: pnpm format:check
+
+  # web/ has its own lockfile; also check the shared UI workspace directly.
+  # The native Mac app is maintained in every-app/every-app/apps/desktop.
   ui:
-    needs: changes
-    if: needs.changes.outputs.ui == 'true'
+    name: Shared UI checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          version: 10.34.5
-      - uses: actions/setup-node@v4
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --if-present typecheck
+          node-version: "24.22.2"
+      - name: Isolate account configuration
+        run: echo "XDG_CONFIG_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
+
+      - name: Enable the pinned pnpm version
+        run: |
+          corepack enable
+          pnpm --version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check shared packages
+        run: pnpm -r --if-present typecheck

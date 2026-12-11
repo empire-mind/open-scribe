@@ -1,53 +1,156 @@
 name: Release
-# `everyapp release --publish` packs the app in web/ and publishes
-# everyapp-release.tar.gz on a GitHub release, which
-# `everyapp install https://github.com/every-app/open-scribe` installs:
-# v<version> on a push to main (v<version>-<date>-<sha> when that tag exists),
-# the tag on a v* tag, a draft on a manual run, nothing on a pull request (the
-# build is the check).
-#
-# The build needs no Cloudflare account and no secret: the CLI and the SDK are
-# the published packages web/package.json pins.
+# All repositories can build a tenant-neutral release artifact without credentials.
+# Only the exact upstream repository can publish it. EmpireMind releases need a
+# separately reviewed release process; a push, tag or dispatch here never publishes.
 on:
   pull_request:
   push:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+
 permissions:
-  contents: write
+  contents: read
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
-  release:
-    name: everyapp release
-    # Releases come from the public repository only. In a private-* copy a
-    # pull request still builds, as the check; nothing there publishes.
-    if: github.event_name == 'pull_request' || !startsWith(github.event.repository.name, 'private-')
+  build:
+    name: Package release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      CI: "true"
       NODE_OPTIONS: --max-old-space-size=4096
     defaults:
       run:
+        shell: bash
         working-directory: web
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      sha256: ${{ steps.release.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v4
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "^22.18.0"
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec everyapp release --publish
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - uses: actions/upload-artifact@v4
+          node-version: "22.24.0"
+
+      - name: Isolate account configuration
+        run: echo "XDG_CONFIG_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
+
+      - name: Enable the pinned pnpm version
+        run: |
+          corepack enable
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pack the release
+        run: pnpm exec everyapp release --json --out everyapp-release.tar.gz | tee release.ndjson
+
+      - name: Verify the release metadata
+        id: release
+        run: |
+          done=$(jq -sc -e 'map(select(.type == "done")) | last' release.ndjson)
+          version=$(jq -er '.data.version' <<<"$done")
+          content_sha256=$(jq -er '.data.sha256' <<<"$done")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.-]+)?$ ]]
+          [[ "$content_sha256" =~ ^[0-9a-f]{64}$ ]]
+          # EveryApp hashes the release contents; the gzip artifact has its own hash.
+          tar -xOf everyapp-release.tar.gz ./release.json |
+            jq -e --arg version "$version" --arg content_sha256 "$content_sha256" \
+              '.kind == "app" and .version == $version and .sha256 == $content_sha256' >/dev/null
+          sha256=$(sha256sum everyapp-release.tar.gz)
+          sha256=${sha256%% *}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the tarball with the run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: everyapp-release
           path: web/everyapp-release.tar.gz
           if-no-files-found: error
+          retention-days: 14
+
+  publish-upstream:
+    name: Publish upstream release
+    needs: build
+    if: >-
+      github.repository == 'every-app/open-scribe' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' &&
+        (github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch)))
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout tags
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the checked artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: everyapp-release
+
+      - name: Verify the downloaded artifact
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: printf '%s  %s\n' "$SHA256" everyapp-release.tar.gz | sha256sum --check
+
+      - name: Choose the tag
+        id: tag
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          stamp="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tag="v$VERSION-$stamp"
+          elif git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            tag="v$VERSION-$stamp"
+          else
+            tag="v$VERSION"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          IS_DRAFT: ${{ github.event_name == 'workflow_dispatch' }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          {
+            echo "Built from ${GITHUB_SHA} by the Release workflow."
+            echo
+            echo "Install it on your Gateway, or update it, from your Every App checkout:"
+            echo
+            echo '```'
+            echo "pnpm everyapp install https://github.com/${GITHUB_REPOSITORY}"
+            echo '```'
+            echo
+            echo "everyapp-release.tar.gz SHA-256: ${SHA256}"
+          } > notes.md
+          flags=()
+          if [ "$IS_DRAFT" = true ]; then
+            flags+=(--draft)
+          fi
+          gh release create "$TAG" everyapp-release.tar.gz --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA" "${flags[@]}"
