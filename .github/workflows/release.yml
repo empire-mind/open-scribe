@@ -41,7 +41,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "^22.18.0"
+          node-version: "22.24.0"
 
       - name: Isolate account configuration
         run: echo "XDG_CONFIG_HOME=$(mktemp -d)" >> "$GITHUB_ENV"
@@ -62,10 +62,15 @@ jobs:
         run: |
           done=$(jq -sc -e 'map(select(.type == "done")) | last' release.ndjson)
           version=$(jq -er '.data.version' <<<"$done")
-          sha256=$(jq -er '.data.sha256' <<<"$done")
+          content_sha256=$(jq -er '.data.sha256' <<<"$done")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.-]+)?$ ]]
-          [[ "$sha256" =~ ^[0-9a-f]{64}$ ]]
-          printf '%s  %s\n' "$sha256" everyapp-release.tar.gz | sha256sum --check
+          [[ "$content_sha256" =~ ^[0-9a-f]{64}$ ]]
+          # EveryApp hashes the release contents; the gzip artifact has its own hash.
+          tar -xOf everyapp-release.tar.gz ./release.json |
+            jq -e --arg version "$version" --arg content_sha256 "$content_sha256" \
+              '.kind == "app" and .version == $version and .sha256 == $content_sha256' >/dev/null
+          sha256=$(sha256sum everyapp-release.tar.gz)
+          sha256=${sha256%% *}
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
 
